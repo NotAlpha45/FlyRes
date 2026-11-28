@@ -27,8 +27,8 @@ import java.util.Objects;
 import java.util.Random;
 
 /**
- * &lt;&lt;control&gt;&gt; Booking a flight (fare check, simulated payment and reservation in one transaction) and
- * viewing the customer's own trips.
+ * &lt;&lt;control&gt;&gt; Booking a flight (fare check, simulated payment and reservation in one transaction),
+ * viewing the customer's own trips, cancelling them with a full refund, and changing their seat.
  */
 public final class BookingController {
 
@@ -37,6 +37,21 @@ public final class BookingController {
 
     /** Shown when a reservation id does not exist. */
     public static final String TRIP_NOT_FOUND = "This trip was not found.";
+
+    /** Shown when cancelling a trip that is already cancelled (e.g. from a stale screen). */
+    public static final String ALREADY_CANCELLED = "This trip is already cancelled.";
+
+    /** Shown when cancelling a trip whose flight has departed. */
+    public static final String ALREADY_DEPARTED = "This trip has already departed and can't be cancelled.";
+
+    /** Shown when the chosen new seat is the reservation's current seat. */
+    public static final String SAME_SEAT = "That is already your seat. Pick a different one.";
+
+    /** Shown when changing the seat of a cancelled trip. */
+    public static final String SEAT_CHANGE_CANCELLED = "This trip is cancelled, so its seat can't be changed.";
+
+    /** Shown when changing the seat of a trip whose flight has departed. */
+    public static final String SEAT_CHANGE_DEPARTED = "This trip has already departed, so its seat can't be changed.";
 
     private final ReservationRepository reservations;
     private final SeatRepository seats;
@@ -86,6 +101,75 @@ public final class BookingController {
             throw new AccessDeniedException("You can only view your own trips.");
         }
         return new ReservationDetails(reservation.summaryAt(clock), payments.paymentFor(reservationId).orElse(null));
+    }
+
+    /**
+     * Cancels one of the actor's upcoming trips with a full refund of the amount paid, in one transaction:
+     * the reservation becomes CANCELLED (freeing the seat) and its payment REFUNDED. Returns the trip as it
+     * now stands.
+     */
+    public ReservationDetails cancelReservation(User actor, long reservationId) {
+        Access.require(actor, "cancel a trip", Role.CUSTOMER);
+        return transactions.inTransaction(() -> {
+            Reservation reservation = reservations.findById(reservationId)
+                    .orElseThrow(() -> new NotFoundException(TRIP_NOT_FOUND));
+            if (reservation.getCustomerId() != actor.getId()) {
+                throw new AccessDeniedException("You can only cancel your own trips.");
+            }
+            switch (reservation.statusAt(clock)) {
+                case CANCELLED -> throw new BookingException(ALREADY_CANCELLED);
+                case COMPLETED -> throw new BookingException(ALREADY_DEPARTED);
+                default -> { }
+            }
+
+            LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+            reservation.cancel(now);
+            reservations.markCancelled(reservationId, now);
+            // The refund is the stored amount paid, never the flight's current price.
+            Payment refunded = payments.refund(reservationId);
+            return new ReservationDetails(reservation.summaryAt(clock), refunded);
+        });
+    }
+
+    /**
+     * Moves one of the actor's upcoming trips to a free seat on the same flight, in one transaction.
+     * Modify means change seat only: the flight, amount paid, payment and confirmation code stay the same,
+     * even if the flight's price has changed since booking. Returns the trip as it now stands.
+     */
+    public ReservationDetails changeSeat(User actor, long reservationId, long newSeatId) {
+        Access.require(actor, "change a seat", Role.CUSTOMER);
+        return transactions.inTransaction(() -> {
+            Reservation reservation = reservations.findById(reservationId)
+                    .orElseThrow(() -> new NotFoundException(TRIP_NOT_FOUND));
+            if (reservation.getCustomerId() != actor.getId()) {
+                throw new AccessDeniedException("You can only change the seat on your own trips.");
+            }
+            switch (reservation.statusAt(clock)) {
+                case CANCELLED -> throw new BookingException(SEAT_CHANGE_CANCELLED);
+                case COMPLETED -> throw new BookingException(SEAT_CHANGE_DEPARTED);
+                default -> { }
+            }
+
+            Seat newSeat = seats.findById(newSeatId)
+                    .orElseThrow(() -> new NotFoundException("This seat was not found."));
+            if (newSeat.flightId() != reservation.getFlight().getId()) {
+                throw new BookingException(SEAT_NOT_ON_FLIGHT);
+            }
+            if (newSeat.id() == reservation.getSeat().id()) {
+                throw new BookingException(SAME_SEAT);
+            }
+            boolean taken = seats.findByFlight(newSeat.flightId()).stream()
+                    .filter(availability -> availability.seat().id() == newSeat.id())
+                    .anyMatch(SeatAvailability::taken);
+            if (taken) {
+                throw seatTaken(newSeat);
+            }
+
+            reservation.changeSeat(newSeat);
+            // The unique index still guards a race with another booking for the same seat.
+            reservations.updateSeat(reservationId, newSeat);
+            return new ReservationDetails(reservation.summaryAt(clock), payments.paymentFor(reservationId).orElse(null));
+        });
     }
 
     private BookingConfirmation bookInTransaction(User actor, BookingRequest request) {
