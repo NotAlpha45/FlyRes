@@ -8,6 +8,7 @@ import com.flyres.domain.flight.Flight;
 import com.flyres.domain.flight.FlightDetails;
 import com.flyres.domain.flight.FlightStatus;
 import com.flyres.domain.flight.FlightSummary;
+import com.flyres.domain.flight.ScheduleQuery;
 import com.flyres.domain.flight.SearchCriteria;
 import com.flyres.domain.user.Role;
 import com.flyres.domain.user.User;
@@ -24,8 +25,9 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * &lt;&lt;control&gt;&gt; Searching for flights and viewing a flight's details and seat map. Customers
- * and agents search; administrators manage flights elsewhere but may view any flight's details.
+ * &lt;&lt;control&gt;&gt; Searching for flights, viewing a flight's details and seat map, and the flight
+ * schedule. Customers and agents search; agents and administrators view the schedule; administrators manage
+ * flights elsewhere but may view any flight's details.
  * Validation errors use the field names below, which the search view registers with its
  * {@code FormValidator}.
  */
@@ -35,6 +37,12 @@ public final class FlightSearchController {
     public static final String DESTINATION = "destination";
     public static final String DATE = "date";
     public static final String AIRLINE = "airline";
+    /** Schedule field names; the schedule's airline and origin filters reuse {@link #AIRLINE} and {@link #ORIGIN}. */
+    public static final String FROM = "from";
+    public static final String TO = "to";
+
+    /** The longest schedule range, counting both the first and the last day. */
+    public static final int SCHEDULE_MAX_DAYS = 31;
 
     /** Shown when a customer or agent opens a flight that is archived or has departed. */
     public static final String FLIGHT_UNAVAILABLE = "This flight is no longer available.";
@@ -54,16 +62,56 @@ public final class FlightSearchController {
         this.clock = Objects.requireNonNull(clock);
     }
 
-    /** Every airport, for the origin and destination pickers. */
+    /** Every airport, for the origin and destination pickers of search and the schedule. */
     public List<Airport> listAirports(User actor) {
-        Access.require(actor, "search flights", Role.CUSTOMER, Role.AGENT);
+        Access.require(actor, "list airports", Role.CUSTOMER, Role.AGENT, Role.ADMIN);
         return airports.findAll();
     }
 
-    /** Every airline, for the airline filter. */
+    /** Every airline, for the airline filter of search and the schedule. */
     public List<Airline> listAirlines(User actor) {
-        Access.require(actor, "search flights", Role.CUSTOMER, Role.AGENT);
+        Access.require(actor, "list airlines", Role.CUSTOMER, Role.AGENT, Role.ADMIN);
         return airlines.findAll();
+    }
+
+    /**
+     * Every upcoming scheduled flight departing between {@code query.from()} and {@code query.to()} (both
+     * dates inclusive, at most {@value #SCHEDULE_MAX_DAYS} days), optionally for one airline and one origin,
+     * sorted by departure. Archived flights and flights departing at or before now are never returned.
+     */
+    public List<FlightSummary> getSchedule(User actor, ScheduleQuery query) {
+        Access.require(actor, "view the flight schedule", Role.AGENT, Role.ADMIN);
+        Objects.requireNonNull(query, "query");
+
+        String airline = normalizeCode(query.airlineCode());
+        String origin = normalizeCode(query.originCode());
+        LocalDate today = LocalDate.now(clock);
+
+        ValidationErrors errors = new ValidationErrors();
+        if (query.from() == null) {
+            errors.add(FROM, "Choose a start date.");
+        } else if (query.from().isBefore(today)) {
+            errors.add(FROM, "Choose today or a later date.");
+        }
+        if (query.to() == null) {
+            errors.add(TO, "Choose an end date.");
+        } else if (query.from() != null && query.to().isBefore(query.from())) {
+            errors.add(TO, "Choose an end date on or after the start date.");
+        } else if (query.from() != null && ChronoUnit.DAYS.between(query.from(), query.to()) + 1 > SCHEDULE_MAX_DAYS) {
+            errors.add(TO, "Choose a range of at most " + SCHEDULE_MAX_DAYS + " days.");
+        }
+        if (airline != null && airlines.findByCode(airline).isEmpty()) {
+            errors.add(AIRLINE, "Choose an airline from the list.");
+        }
+        if (origin != null && airports.findByCode(origin).isEmpty()) {
+            errors.add(ORIGIN, "Choose an airport from the list.");
+        }
+        errors.throwIfAny();
+
+        return flights.findSchedule(query.from().atStartOfDay(), query.to().plusDays(1).atStartOfDay(),
+                        airline, origin).stream()
+                .filter(summary -> !summary.flight().isDeparted(clock))
+                .toList();
     }
 
     /**

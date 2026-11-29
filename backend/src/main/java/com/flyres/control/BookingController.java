@@ -6,6 +6,7 @@ import com.flyres.common.exception.NotFoundException;
 import com.flyres.domain.booking.BookingConfirmation;
 import com.flyres.domain.booking.BookingRequest;
 import com.flyres.domain.booking.MyTrips;
+import com.flyres.domain.booking.PassengerEntry;
 import com.flyres.domain.booking.Payment;
 import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.booking.ReservationDetails;
@@ -190,6 +191,13 @@ public final class BookingController {
             reservations.updateSeat(reservationId, newSeat);
             return new ReservationDetails(reservation.summaryAt(clock), payments.paymentFor(reservationId).orElse(null));
         });
+    }
+
+    /** A flight's passengers (confirmed reservations only), by seat row then letter, for agents and admins. */
+    public List<PassengerEntry> listPassengers(User actor, long flightId) {
+        Access.require(actor, "view passenger lists", Role.AGENT, Role.ADMIN);
+        flights.findById(flightId).orElseThrow(() -> new NotFoundException("This flight was not found."));
+        return reservations.findPassengers(flightId);
     }
 
     private BookingConfirmation bookInTransaction(User actor, BookingRequest request) {

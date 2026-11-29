@@ -17,7 +17,8 @@ import javafx.scene.layout.StackPane;
 
 /**
  * Reusable table of {@link FlightSummary} rows: flight, airline, route, departure, arrival, duration,
- * price and seats left (column "Seats"). Used by flight search now, and later by schedules and agent booking.
+ * price and seats left (column "Seats"). Used by flight search and, with an extra "Load" column, by the
+ * flight schedule.
  * Rows keep the order they are given (sorted by departure by the control), so columns are not sortable.
  */
 public final class FlightTable extends TableView<FlightSummary> {
@@ -35,6 +36,17 @@ public final class FlightTable extends TableView<FlightSummary> {
                 numericColumn("Price", 80, s -> Formats.money(s.flight().getPriceCents())),
                 numericColumn("Seats", 72, s -> s.availableSeats() == 0 ? "Sold out" : String.valueOf(s.availableSeats()))));
         setEmptyMessage("No flights to show.");
+    }
+
+    /** Adds a "Load" column, seats booked over capacity such as {@code "84 / 100"}, for the flight schedule. */
+    public void addLoadColumn() {
+        getColumns().add(numericColumn("Load", 88, FlightTable::load));
+    }
+
+    /** Seats with a confirmed reservation over the aircraft's capacity: {@code "84 / 100"}. */
+    public static String load(FlightSummary summary) {
+        int capacity = summary.flight().getAircraft().capacity();
+        return (capacity - summary.availableSeats()) + " / " + capacity;
     }
 
     /** Shows {@code message} instead of an empty table. */

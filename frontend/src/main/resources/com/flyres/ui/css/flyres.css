@@ -444,6 +444,12 @@
     -fx-padding: 24px;
 }
 
+/* ---------- Flight schedule (FLY-16) ---------- */
+
+.passenger-table {
+    -fx-pref-height: 240px;
+}
+
 /* ---------- Payment form ---------- */
 
 .payment-form {

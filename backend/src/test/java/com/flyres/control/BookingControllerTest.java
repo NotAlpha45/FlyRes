@@ -17,6 +17,7 @@ import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.domain.booking.BookingConfirmation;
 import com.flyres.domain.booking.BookingRequest;
 import com.flyres.domain.booking.MyTrips;
+import com.flyres.domain.booking.PassengerEntry;
 import com.flyres.domain.booking.PaymentDetails;
 import com.flyres.domain.booking.PaymentStatus;
 import com.flyres.domain.booking.Reservation;
@@ -86,6 +87,56 @@ class BookingControllerTest {
     @AfterEach
     void tearDown() {
         database.close();
+    }
+
+    // ---------- listPassengers (FLY-16) ----------
+
+    private static User scheduleAgent() {
+        return user(Role.AGENT, 5);
+    }
+
+    private static List<String> seatLabels(List<PassengerEntry> passengers) {
+        return passengers.stream().map(PassengerEntry::seatLabel).toList();
+    }
+
+    @Test
+    void listPassengers_flightWithBookings_returnsConfirmedOnlySortedBySeat() throws SQLException {
+        FlightFixture.insertReservation(database.getConnection(), "PAX3A1", FlightFixture.WS200, "3A", "CONFIRMED");
+        FlightFixture.insertReservation(database.getConnection(), "PAX1B1", FlightFixture.WS200, "1B", "CONFIRMED");
+        FlightFixture.insertReservation(database.getConnection(), "PAX2A1", FlightFixture.WS200, "2A", "CONFIRMED");
+        FlightFixture.insertReservation(database.getConnection(), "PAX1AC", FlightFixture.WS200, "1A", "CANCELLED");
+
+        List<PassengerEntry> passengers = booking.listPassengers(scheduleAgent(), FlightFixture.WS200);
+
+        assertEquals(List.of("1B", "2A", "3A"), seatLabels(passengers));
+        PassengerEntry first = passengers.get(0);
+        assertEquals("Test Customer", first.customerName());
+        assertEquals("test@example.com", first.email());
+        assertEquals("PAX1B1", first.confirmationCode());
+    }
+
+    @Test
+    void listPassengers_asAdmin_returnsConfirmedPassengers() {
+        List<PassengerEntry> passengers = booking.listPassengers(ADMIN, FlightFixture.AC104);
+
+        assertEquals(List.of("1A"), seatLabels(passengers));
+        assertEquals("CONF01", passengers.get(0).confirmationCode());
+    }
+
+    @Test
+    void listPassengers_flightWithoutBookings_returnsEmpty() {
+        assertTrue(booking.listPassengers(scheduleAgent(), FlightFixture.WS300).isEmpty());
+    }
+
+    @Test
+    void listPassengers_unknownFlight_throwsNotFoundException() {
+        assertThrows(NotFoundException.class, () -> booking.listPassengers(scheduleAgent(), 999));
+    }
+
+    @Test
+    void listPassengers_asCustomer_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> booking.listPassengers(CUSTOMER, FlightFixture.AC104));
+        assertThrows(AccessDeniedException.class, () -> booking.listPassengers(null, FlightFixture.AC104));
     }
 
     @Test
@@ -586,6 +637,11 @@ class BookingControllerTest {
             public boolean hasConfirmedOnFlight(long customerId, long flightId) {
                 return false;
             }
+
+            @Override
+            public java.util.List<com.flyres.domain.booking.PassengerEntry> findPassengers(long flightId) {
+                return java.util.List.of();
+            }
         };
         ConfirmationCodeGenerator generator = new ConfirmationCodeGenerator(new Random(5));
 
@@ -638,6 +694,11 @@ class BookingControllerTest {
             @Override
             public boolean hasConfirmedOnFlight(long customerId, long flightId) {
                 return false;
+            }
+
+            @Override
+            public java.util.List<com.flyres.domain.booking.PassengerEntry> findPassengers(long flightId) {
+                return java.util.List.of();
             }
         };
     }

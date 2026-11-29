@@ -117,6 +117,41 @@ class SqliteFlightRepositoryTest {
         assertTrue(flights.findById(999).isEmpty());
     }
 
+    // ---------- findSchedule (FLY-16) ----------
+
+    @Test
+    void findSchedule_allRoutes_scheduledOnlySortedByDepartureThenNumber() {
+        List<FlightSummary> results = flights.findSchedule(START, LocalDateTime.of(2030, 4, 1, 0, 0), null, null);
+
+        assertEquals(List.of("AC100", "AC102", "AC104", "AC108", "WS300", "WS200"), numbers(results));
+    }
+
+    @Test
+    void findSchedule_range_isFromInclusiveToExclusive() {
+        List<FlightSummary> results = flights.findSchedule(LocalDateTime.of(2030, 3, 11, 6, 0),
+                LocalDateTime.of(2030, 3, 11, 9, 0), null, null);
+
+        assertEquals(List.of("AC108", "WS300"), numbers(results));
+    }
+
+    @Test
+    void findSchedule_airlineAndOriginFilters() {
+        LocalDateTime end = LocalDateTime.of(2030, 4, 1, 0, 0);
+
+        assertEquals(List.of("WS300", "WS200"), numbers(flights.findSchedule(START, end, "WS", null)));
+        assertEquals(List.of("WS300", "WS200"), numbers(flights.findSchedule(START, end, "WS", "YYC")));
+        assertTrue(flights.findSchedule(START, end, null, "YVR").isEmpty());
+    }
+
+    @Test
+    void findSchedule_availableSeats_capacityMinusConfirmedOnly() {
+        FlightSummary ac104 = flights.findSchedule(LocalDateTime.of(2030, 3, 10, 18, 0),
+                LocalDateTime.of(2030, 3, 10, 18, 1), null, null).get(0);
+
+        assertEquals("AC104", ac104.flight().getFlightNumber());
+        assertEquals(3, ac104.availableSeats());
+    }
+
     @Test
     void airportsAndAirlines_lookups() {
         SqliteAirportRepository airports = new SqliteAirportRepository(database);

@@ -39,6 +39,7 @@ package "com.flyres.control" {
     + listAirlines(actor : User) : List<Airline>
     + searchFlights(actor : User, criteria : SearchCriteria) : List<FlightSummary>
     + getFlightDetails(actor : User, flightId : long) : FlightDetails
+    + getSchedule(actor : User, query : ScheduleQuery) : List<FlightSummary>
   }
   class Access <<utility>> {
     ~ {static} require(actor : User, action : String, allowed : Role...) : void
@@ -67,6 +68,7 @@ package "com.flyres.control" {
     + getReservation(actor : User, reservationId : long) : ReservationDetails
     + cancelReservation(actor : User, reservationId : long) : ReservationDetails
     + changeSeat(actor : User, reservationId : long, newSeatId : long) : ReservationDetails
+    + listPassengers(actor : User, flightId : long) : List<PassengerEntry>
     - requireCanActFor(actor : User, customerId : long, notOwnMessage : String) : void
   }
   note right of BookingController
@@ -193,6 +195,12 @@ package "com.flyres.domain.booking" {
     refundedAt : LocalDateTime
     + isRefunded() : boolean
   }
+  class PassengerEntry <<record>> {
+    seatLabel : String
+    customerName : String
+    email : String
+    confirmationCode : String
+  }
   enum ReservationStatus <<entity>> {
     PENDING
     CONFIRMED
@@ -278,6 +286,12 @@ package "com.flyres.domain.flight" {
   class FlightSummary <<record>> {
     availableSeats : int
   }
+  class ScheduleQuery <<record>> {
+    from : LocalDate
+    to : LocalDate
+    airlineCode : String
+    originCode : String
+  }
 }
 
 package "com.flyres.domain.user" {
@@ -343,6 +357,7 @@ package "com.flyres.repository" {
     + findByCustomer(customerId : long) : List<Reservation>
     + markCancelled(reservationId : long, at : LocalDateTime) : void
     + updateSeat(reservationId : long, newSeat : Seat) : void
+    + findPassengers(flightId : long) : List<PassengerEntry>
   }
   interface SeatRepository {
     + findByFlight(flightId : long) : List<SeatAvailability>
@@ -351,6 +366,7 @@ package "com.flyres.repository" {
   interface FlightRepository {
     + search(originCode : String, destinationCode : String, from : LocalDateTime, toExclusive : LocalDateTime, airlineCode : String) : List<FlightSummary>
     + findById(id : long) : Optional<Flight>
+    + findSchedule(fromInclusive : LocalDateTime, toExclusive : LocalDateTime, airlineCode : String, originCode : String) : List<FlightSummary>
   }
   class UserCredentials <<record>> {
     user : User
@@ -512,6 +528,8 @@ package "com.flyres.ui.component" {
   class FlightTable {
     + setEmptyMessage(message : String) : void
     + addActionColumn(buttonText : String, action : Consumer<FlightSummary>, disabledReason : String) : void
+    + addLoadColumn() : void
+    + {static} load(summary : FlightSummary) : String
   }
   class TripTable {
     + setEmptyMessage(message : String) : void
@@ -594,6 +612,12 @@ package "com.flyres.ui.view.customers" {
   class CustomerFormViewController <<boundary>> {
     + CustomerFormViewController(context : ViewContext)
     + editCustomer(customer : Customer, returnQuery : String) : void
+  }
+}
+
+package "com.flyres.ui.view.schedule" {
+  class ScheduleViewController <<boundary>> {
+    + ScheduleViewController(context : ViewContext)
   }
 }
 
@@ -829,6 +853,16 @@ TripDetailsViewController ..> TripTable : statusBadge
 BookingConfirmationViewController ..> MyTripsViewController : View my trips
 TripTable ..> ReservationSummary
 TripTable ..> Formats
+' FLY-16: flight schedule and passenger lists
+FlightSearchController ..> ScheduleQuery
+BookingController ..> PassengerEntry
+ReservationRepository ..> PassengerEntry
+ScheduleViewController --> ViewContext
+ScheduleViewController --> FlightTable : addLoadColumn
+ScheduleViewController --> FormValidator
+ScheduleViewController ..> FlightSearchController : getSchedule
+ScheduleViewController ..> BookingController : listPassengers
+ScheduleViewController ..> Toasts
 CustomerListViewController --> ViewContext
 CustomerListViewController ..> CustomerManagementController : searchCustomers
 CustomerListViewController ..> CustomerProfileViewController : opens

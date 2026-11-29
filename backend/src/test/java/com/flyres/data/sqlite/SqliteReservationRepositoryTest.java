@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.flyres.common.exception.BookingException;
 import com.flyres.common.exception.DataAccessException;
 import com.flyres.data.DatabaseManager;
+import com.flyres.domain.booking.PassengerEntry;
 import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.booking.ReservationStatus;
 import com.flyres.domain.flight.Flight;
@@ -15,6 +16,7 @@ import com.flyres.domain.flight.Seat;
 import com.flyres.fixtures.FlightFixture;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -165,6 +167,45 @@ class SqliteReservationRepositoryTest {
     @Test
     void findById_unknownId_isEmpty() {
         assertFalse(reservations.findById(999).isPresent());
+    }
+
+    // ---------- findPassengers (FLY-16) ----------
+
+    @Test
+    void findPassengers_confirmedOnlyWithCustomerDetails() {
+        List<PassengerEntry> passengers = reservations.findPassengers(FlightFixture.AC104);
+
+        assertEquals(List.of(new PassengerEntry("1A", "Test Customer", "test@example.com", "CONF01")), passengers);
+    }
+
+    @Test
+    void findPassengers_flightWithoutReservations_isEmpty() {
+        assertTrue(reservations.findPassengers(FlightFixture.WS300).isEmpty());
+    }
+
+    @Test
+    void findPassengers_seedData_ordersRowsNumerically() {
+        try (DatabaseManager seeded = DatabaseManager.forTestingWithSeedData()) {
+            SqliteFlightRepository seededFlights = new SqliteFlightRepository(seeded);
+            SqliteSeatRepository seededSeats = new SqliteSeatRepository(seeded);
+            SqliteReservationRepository seededReservations = new SqliteReservationRepository(seeded, seededFlights);
+            // WS101 (flight 3) already has Maya on 12A and Omar on 12B; add 2C and 10A.
+            Flight ws101 = seededFlights.findById(3).orElseThrow();
+            for (String[] booking : new String[][] {{"10A", "TEN10A"}, {"2C", "TWO02C"}}) {
+                Seat seat = seededSeats.findByFlight(3).stream().map(availability -> availability.seat())
+                        .filter(candidate -> candidate.label().equals(booking[0])).findFirst().orElseThrow();
+                Reservation reservation = Reservation.pending(4, seat, ws101, ws101.getPriceCents());
+                reservation.confirm(booking[1], LocalDateTime.of(2030, 3, 10, 12, 0));
+                seededReservations.insert(reservation);
+            }
+
+            List<PassengerEntry> passengers = seededReservations.findPassengers(3);
+
+            assertEquals(List.of("2C", "10A", "12A", "12B"),
+                    passengers.stream().map(PassengerEntry::seatLabel).toList());
+            assertEquals(new PassengerEntry("12A", "Maya Patel", "maya@example.com", "MK7Q2D"), passengers.get(2));
+            assertEquals(new PassengerEntry("12B", "Omar Haddad", "omar@example.com", "OM3H8P"), passengers.get(3));
+        }
     }
 
     private Reservation confirmed(long flightId, String code, String label) {

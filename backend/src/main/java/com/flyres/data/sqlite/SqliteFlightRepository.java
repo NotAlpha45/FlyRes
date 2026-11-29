@@ -97,6 +97,36 @@ public final class SqliteFlightRepository implements FlightRepository {
     }
 
     @Override
+    public List<FlightSummary> findSchedule(LocalDateTime fromInclusive, LocalDateTime toExclusive,
+                                            String airlineCode, String originCode) {
+        String sql = FLIGHT_COLUMNS + AVAILABLE_SEATS_COLUMN + FLIGHT_JOINS + """
+                WHERE f.status = 'SCHEDULED'
+                  AND f.departure_time >= ?
+                  AND f.departure_time < ?
+                  AND (? IS NULL OR al.iata_code = ?)
+                  AND (? IS NULL OR o.iata_code = ?)
+                ORDER BY f.departure_time, f.flight_number
+                """;
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setString(1, FLIGHT_TIME.format(fromInclusive));
+            statement.setString(2, FLIGHT_TIME.format(toExclusive));
+            statement.setString(3, airlineCode);
+            statement.setString(4, airlineCode);
+            statement.setString(5, originCode);
+            statement.setString(6, originCode);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<FlightSummary> results = new ArrayList<>();
+                while (rows.next()) {
+                    results.add(new FlightSummary(toFlight(rows), rows.getInt("available_seats")));
+                }
+                return results;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not load the flight schedule", e);
+        }
+    }
+
+    @Override
     public Optional<Flight> findById(long id) {
         String sql = FLIGHT_COLUMNS + FLIGHT_JOINS + "WHERE f.id = ?";
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
