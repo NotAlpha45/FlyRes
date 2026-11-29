@@ -5,6 +5,7 @@ import com.flyres.domain.booking.ReservationSummary;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.Button;
@@ -75,6 +76,36 @@ public final class TripTable extends TableView<ReservationSummary> {
             });
             return row;
         });
+    }
+
+    /**
+     * Adds a column with a button only on the rows that {@code shownFor} accepts, e.g. Cancel on upcoming
+     * trips. Unlike {@link #addActionColumn(String, Consumer)} it doesn't claim the row double-click, so
+     * several of these columns can sit side by side.
+     */
+    public void addActionColumn(String buttonText, Predicate<ReservationSummary> shownFor,
+                                Consumer<ReservationSummary> action) {
+        TableColumn<ReservationSummary, ReservationSummary> column = new TableColumn<>("");
+        column.setMinWidth(112);
+        column.setSortable(false);
+        column.setReorderable(false);
+        column.getStyleClass().add("action-column");
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        column.setCellFactory(unused -> new TableCell<>() {
+            private final Button button = new Button(buttonText);
+
+            {
+                button.getStyleClass().add("small");
+                button.setOnAction(event -> action.accept(getItem()));
+            }
+
+            @Override
+            protected void updateItem(ReservationSummary item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty || item == null || !shownFor.test(item) ? null : button);
+            }
+        });
+        getColumns().add(column);
     }
 
     /** The badge text for a trip: "Confirmed", "Completed", "Cancelled" or "Flight removed". */

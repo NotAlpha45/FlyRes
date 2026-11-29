@@ -6,6 +6,7 @@ import com.flyres.domain.flight.FlightDetails;
 import com.flyres.domain.flight.SearchCriteria;
 import com.flyres.domain.flight.Seat;
 import com.flyres.domain.user.Role;
+import com.flyres.domain.user.User;
 import com.flyres.ui.component.Formats;
 import com.flyres.ui.component.SeatMapView;
 import com.flyres.ui.component.Toasts;
@@ -65,11 +66,11 @@ public class FlightDetailsViewController {
         soldOutLabel.managedProperty().bind(soldOutLabel.visibleProperty());
         soldOutLabel.setVisible(false);
         seatMap.selectedSeatProperty().addListener((observable, previous, seat) -> showSelection(seat));
-        if (!context.session().requireUser().hasRole(Role.CUSTOMER)) {
-            // Continue is disabled for staff; a disabled button gets no mouse events, so the tooltip
-            // goes on its container. Agents will book from a customer's profile (FLY-15).
-            Tooltip.install(continueHolder, new Tooltip("Only customers can book here. Agents book for a "
-                    + "customer from the customer's profile, which is coming soon."));
+        if (!canBook()) {
+            // Continue is disabled; a disabled button gets no mouse events, so the tooltip goes on its container.
+            Tooltip.install(continueHolder, new Tooltip(context.session().requireUser().hasRole(Role.AGENT)
+                    ? "To book for a customer, open their profile under Customers and choose Book a flight."
+                    : "Only customers and agents can book."));
         }
         showSelection(null);
     }
@@ -143,6 +144,16 @@ public class FlightDetailsViewController {
         } else {
             selectionLabel.setText("Seat " + seat.label() + " · " + Formats.money(details.flight().getPriceCents()));
         }
-        continueButton.setDisable(seat == null || !context.session().requireUser().hasRole(Role.CUSTOMER));
+        continueButton.setDisable(seat == null || !canBook());
+    }
+
+    /**
+     * Cosmetic: a customer books for themselves, an agent only inside an "on behalf of" booking flow.
+     * {@code BookingController.book} enforces the real rule.
+     */
+    private boolean canBook() {
+        User user = context.session().requireUser();
+        return user.hasRole(Role.CUSTOMER)
+                || (user.hasRole(Role.AGENT) && context.session().bookingFor().isPresent());
     }
 }
