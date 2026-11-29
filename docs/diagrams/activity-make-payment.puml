@@ -1,0 +1,55 @@
+@startuml activity-make-payment
+!include style.iuml
+title Activity 4: Make a payment (simulated card payment)
+
+|Customer or Agent|
+start
+:Enter cardholder name, card number,
+expiry month and year, CVV;
+:Pay;
+|FlyRes|
+:PaymentController.processPayment
+with a CardPayment (Strategy);
+:CardPayment.validate;
+if (All fields valid?) then (no)
+  :Collect every invalid field at once:
+  missing name, number not 13–19 digits,
+  Luhn check fails, expiry missing or past,
+  CVV not 3 digits;
+  :Show each error under its field;
+  |Customer or Agent|
+  :Correct the card details and pay again;
+  stop
+else (yes)
+endif
+
+:Payment.initiate(holder, last 4, amount)
+→ INITIATED (in memory);
+:CardPayment.authorize(amount);
+if (Card number ends in 0002?) then (yes: declined)
+  :Payment.fail() → FAILED;
+  :Throw BookingException
+  "Your card was declined. No charge was made.";
+  :Booking transaction rolls back;
+  :Toast the message, clear the CVV;
+  |Customer or Agent|
+  :Use another card;
+  stop
+else (no: approved)
+  :Payment.authorize() → AUTHORIZED;
+  :Payment.complete(now) → COMPLETED;
+  :PaymentController.recordPayment
+  saves cardholder, last 4 digits, amount,
+  status and paid time with the reservation;
+endif
+|FlyRes|
+:Return to the booking (Activity 3)
+to confirm the reservation;
+stop
+
+note right
+  The full card number and the CVV are never
+  stored or logged; CardPayment.toString()
+  masks the number.
+end note
+@enduml
