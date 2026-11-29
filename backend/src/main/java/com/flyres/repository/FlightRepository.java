@@ -17,6 +17,14 @@ public interface FlightRepository {
     List<FlightSummary> search(String originCode, String destinationCode, LocalDateTime from,
                                LocalDateTime toExclusive, String airlineCode);
 
+    /**
+     * {@code SCHEDULED} flights departing at or after {@code fromInclusive} and before {@code toExclusive}, on
+     * every route; limited to one airline and one origin airport when {@code airlineCode} / {@code originCode}
+     * are not null. Sorted by departure time, then flight number.
+     */
+    List<FlightSummary> findSchedule(LocalDateTime fromInclusive, LocalDateTime toExclusive, String airlineCode,
+                                     String originCode);
+
     /** The flight with this id, whatever its status. */
     Optional<Flight> findById(long id);
 }

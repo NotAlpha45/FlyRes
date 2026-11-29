@@ -1,5 +1,6 @@
 package com.flyres.repository;
 
+import com.flyres.domain.booking.PassengerEntry;
 import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.flight.Seat;
 import java.time.LocalDateTime;
@@ -36,4 +37,7 @@ public interface ReservationRepository {
 
     /** Whether the customer already has a confirmed reservation on the flight. */
     boolean hasConfirmedOnFlight(long customerId, long flightId);
+
+    /** The flight's passenger list: its CONFIRMED reservations only, by seat row (numerically) then letter. */
+    List<PassengerEntry> findPassengers(long flightId);
 }

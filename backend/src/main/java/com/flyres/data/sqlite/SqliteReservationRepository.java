@@ -3,6 +3,7 @@ package com.flyres.data.sqlite;
 import com.flyres.common.exception.BookingException;
 import com.flyres.common.exception.DataAccessException;
 import com.flyres.data.DatabaseManager;
+import com.flyres.domain.booking.PassengerEntry;
 import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.booking.ReservationStatus;
 import com.flyres.domain.flight.Flight;
@@ -175,6 +176,33 @@ public final class SqliteReservationRepository implements ReservationRepository 
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not check the customer's reservations", e);
+        }
+    }
+
+    @Override
+    public List<PassengerEntry> findPassengers(long flightId) {
+        // CAST reads the leading row number of a label such as '12A', so row 2 sorts before row 10;
+        // within a row the labels differ only by their letter.
+        String sql = """
+                SELECT s.seat_label, u.first_name || ' ' || u.last_name AS customer_name, u.email,
+                       r.confirmation_code
+                FROM reservations r
+                JOIN seats s ON s.id = r.seat_id
+                JOIN users u ON u.id = r.customer_id
+                WHERE s.flight_id = ? AND r.status = 'CONFIRMED'
+                ORDER BY CAST(s.seat_label AS INTEGER), s.seat_label""";
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setLong(1, flightId);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<PassengerEntry> passengers = new ArrayList<>();
+                while (rows.next()) {
+                    passengers.add(new PassengerEntry(rows.getString("seat_label"), rows.getString("customer_name"),
+                            rows.getString("email"), rows.getString("confirmation_code")));
+                }
+                return passengers;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not load the passenger list of flight " + flightId, e);
         }
     }
 
