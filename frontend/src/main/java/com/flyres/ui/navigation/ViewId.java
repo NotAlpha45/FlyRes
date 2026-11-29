@@ -27,6 +27,8 @@ public enum ViewId {
     CUSTOMER_PROFILE("Customer profile", "customers/CustomerProfileView.fxml", true),
     /** Opened from Customers (New customer); not listed in the sidebar. */
     CUSTOMER_FORM("New customer", "customers/CustomerFormView.fxml", true),
+    /** The same form in edit mode, opened from a customer's profile; not listed in the sidebar. */
+    CUSTOMER_EDIT("Edit customer", "customers/CustomerFormView.fxml", true),
     /** Opened from a search result; not listed in the sidebar. */
     FLIGHT_DETAILS("Flight details", "search/FlightDetailsView.fxml", true),
     /** Opened after choosing a seat; not listed in the sidebar. */

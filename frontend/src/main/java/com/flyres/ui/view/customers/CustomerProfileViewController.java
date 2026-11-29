@@ -16,7 +16,7 @@ import javafx.scene.control.Label;
 /**
  * &lt;&lt;boundary&gt;&gt; One customer, as an agent sees them: calls
  * {@code CustomerManagementController.getCustomerProfile} once and shows the details card, the trips and
- * the payment records. Back returns to Customers with the same search.
+ * the payment records. Edit opens the customer form in edit mode; Back returns to Customers with the same search.
  */
 public class CustomerProfileViewController {
 
@@ -40,6 +40,8 @@ public class CustomerProfileViewController {
     private final ViewContext context;
     /** The Customers search to restore on Back. */
     private String returnQuery = "";
+    /** The customer on screen, handed to the edit form. */
+    private Customer customer;
 
     public CustomerProfileViewController(ViewContext context) {
         this.context = context;
@@ -72,8 +74,14 @@ public class CustomerProfileViewController {
         list.restoreSearch(returnQuery);
     }
 
+    @FXML
+    private void onEdit() {
+        CustomerFormViewController form = context.router().goTo(ViewId.CUSTOMER_EDIT);
+        form.editCustomer(customer, returnQuery);
+    }
+
     private void render(CustomerProfile profile) {
-        Customer customer = profile.customer();
+        customer = profile.customer();
         nameLabel.setText(customer.getFullName());
         emailLabel.setText(customer.getEmail());
         phoneLabel.setText(customer.getPhone().orElse("—"));

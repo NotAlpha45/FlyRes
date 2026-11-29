@@ -6,8 +6,10 @@ import static com.flyres.control.CustomerManagementController.LAST_NAME;
 import static com.flyres.control.CustomerManagementController.PHONE;
 
 import com.flyres.common.exception.AccessDeniedException;
+import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
 import com.flyres.control.CreatedCustomer;
+import com.flyres.control.CustomerUpdate;
 import com.flyres.control.NewCustomerRequest;
 import com.flyres.domain.user.Customer;
 import com.flyres.ui.component.FormValidator;
@@ -30,12 +32,23 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 /**
- * &lt;&lt;boundary&gt;&gt; The agent's form for a customer's details. In create mode, Save calls
- * {@code CustomerManagementController.createCustomer} once, shows the temporary password in a dialog exactly
- * once, then opens the new customer's profile. Errors appear inline under their fields.
+ * &lt;&lt;boundary&gt;&gt; The agent's form for a customer's details, in one of two modes:
+ * <ul>
+ *   <li><b>create</b> (the default): Save calls {@code CustomerManagementController.createCustomer} once, shows
+ *   the temporary password in a dialog exactly once, then opens the new customer's profile;</li>
+ *   <li><b>edit</b> ({@link #editCustomer}): the form is prefilled, Save calls {@code updateCustomer} once and
+ *   returns to the profile; Cancel discards the changes.</li>
+ * </ul>
+ * Errors appear inline under their fields.
  */
 public class CustomerFormViewController {
 
+    @FXML
+    private Button backButton;
+    @FXML
+    private Label formTitle;
+    @FXML
+    private Label formHint;
     @FXML
     private TextField firstNameField;
     @FXML
@@ -57,6 +70,10 @@ public class CustomerFormViewController {
 
     private final ViewContext context;
     private FormValidator form;
+    /** The customer being edited, or null in create mode. */
+    private Customer editing;
+    /** The Customers search the profile restores on Back, in edit mode. */
+    private String returnQuery = "";
 
     public CustomerFormViewController(ViewContext context) {
         this.context = context;
@@ -72,9 +89,49 @@ public class CustomerFormViewController {
         Platform.runLater(firstNameField::requestFocus);
     }
 
+    /** Switches to edit mode for {@code customer} and prefills the form with their current details. */
+    public void editCustomer(Customer customer, String returnQuery) {
+        this.editing = customer;
+        this.returnQuery = returnQuery == null ? "" : returnQuery;
+        formTitle.setText("Edit " + customer.getFullName());
+        formHint.setText("The customer logs in with the email below. Their password, trips and payments don't change.");
+        backButton.setText("← Back to profile");
+        saveButton.setText("Save changes");
+        firstNameField.setText(customer.getFirstName());
+        lastNameField.setText(customer.getLastName());
+        emailField.setText(customer.getEmail());
+        phoneField.setText(customer.getPhone().orElse(""));
+    }
+
     @FXML
     private void onSave() {
         form.clearErrors();
+        if (editing != null) {
+            saveChanges();
+        } else {
+            create();
+        }
+    }
+
+    private void saveChanges() {
+        CustomerUpdate update = new CustomerUpdate(
+                firstNameField.getText(), lastNameField.getText(), emailField.getText(), phoneField.getText());
+        try {
+            context.backend().customers().updateCustomer(context.session().requireUser(), editing.getId(), update);
+        } catch (ValidationException e) {
+            e.getFieldErrors().forEach(form::showError);
+            form.focusFirstError();
+            return;
+        } catch (NotFoundException | AccessDeniedException e) {
+            Toasts.error(saveButton, e.getMessage());
+            context.router().goTo(ViewId.CUSTOMERS);
+            return;
+        }
+        Toasts.success(saveButton, "Customer details saved.");
+        showProfile(editing.getId());
+    }
+
+    private void create() {
         NewCustomerRequest request = new NewCustomerRequest(
                 firstNameField.getText(), lastNameField.getText(), emailField.getText(), phoneField.getText());
         CreatedCustomer created;
@@ -91,13 +148,22 @@ public class CustomerFormViewController {
         showTemporaryPassword(created);
         Customer customer = created.customer();
         Toasts.success(saveButton, "Customer " + customer.getFullName() + " created.");
-        CustomerProfileViewController profile = context.router().goTo(ViewId.CUSTOMER_PROFILE);
-        profile.showCustomer(customer.getId(), "");
+        showProfile(customer.getId());
     }
 
+    /** Back or Cancel: discards the form and returns to where it was opened from. */
     @FXML
     private void onCancel() {
-        context.router().goTo(ViewId.CUSTOMERS);
+        if (editing != null) {
+            showProfile(editing.getId());
+        } else {
+            context.router().goTo(ViewId.CUSTOMERS);
+        }
+    }
+
+    private void showProfile(long customerId) {
+        CustomerProfileViewController profile = context.router().goTo(ViewId.CUSTOMER_PROFILE);
+        profile.showCustomer(customerId, returnQuery);
     }
 
     /** The only place the temporary password is ever shown; it is not kept after the dialog closes. */
