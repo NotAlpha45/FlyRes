@@ -53,7 +53,7 @@ package "com.flyres.control" {
     + refund(reservationId : long) : Payment
   }
   class BookingController <<control>> {
-    + BookingController(reservations : ReservationRepository, seats : SeatRepository, flights : FlightRepository, payments : PaymentController, transactions : TransactionRunner, clock : Clock, random : Random)
+    + BookingController(reservations : ReservationRepository, seats : SeatRepository, flights : FlightRepository, users : UserRepository, payments : PaymentController, transactions : TransactionRunner, clock : Clock, random : Random)
     + {static} SEAT_NOT_ON_FLIGHT : String
     + {static} TRIP_NOT_FOUND : String
     + {static} ALREADY_CANCELLED : String
@@ -63,10 +63,17 @@ package "com.flyres.control" {
     + {static} SEAT_CHANGE_DEPARTED : String
     + book(actor : User, request : BookingRequest) : BookingConfirmation
     + listMyReservations(actor : User) : MyTrips
+    + listReservationsForCustomer(actor : User, customerId : long) : List<ReservationSummary>
     + getReservation(actor : User, reservationId : long) : ReservationDetails
     + cancelReservation(actor : User, reservationId : long) : ReservationDetails
     + changeSeat(actor : User, reservationId : long, newSeatId : long) : ReservationDetails
+    - requireCanActFor(actor : User, customerId : long, notOwnMessage : String) : void
   }
+  note right of BookingController
+    Roles (FLY-15): CUSTOMER acts only for themselves;
+    AGENT for any customer (staff or unknown id -> NotFoundException);
+    ADMIN is always denied. Same business rules for everyone.
+  end note
   class ConfirmationCodeGenerator <<utility>> {
     ~ ConfirmationCodeGenerator(random : Random)
     ~ next(reservations : ReservationRepository) : String
@@ -445,6 +452,9 @@ package "com.flyres.ui" {
     + isLoggedIn() : boolean
     + currentUser() : Optional<User>
     + requireUser() : User
+    + startBookingFor(customer : Customer) : void
+    + stopBookingFor() : void
+    + bookingFor() : Optional<Customer>
   }
 }
 
@@ -506,6 +516,7 @@ package "com.flyres.ui.component" {
   class TripTable {
     + setEmptyMessage(message : String) : void
     + addActionColumn(buttonText : String, action : Consumer<ReservationSummary>) : void
+    + addActionColumn(buttonText : String, shownFor : Predicate<ReservationSummary>, action : Consumer<ReservationSummary>) : void
     + {static} statusText(trip : ReservationSummary) : String
     + {static} statusBadge(trip : ReservationSummary) : Label
   }
@@ -559,6 +570,7 @@ package "com.flyres.ui.view.booking" {
   class ChangeSeatViewController <<boundary>> {
     + ChangeSeatViewController(context : ViewContext)
     + showTrip(trip : ReservationDetails) : void
+    + showTrip(trip : ReservationDetails, back : Runnable) : void
   }
   class TripDetailsViewController <<boundary>> {
     + TripDetailsViewController(context : ViewContext)
@@ -591,6 +603,8 @@ package "com.flyres.ui.view.shell" {
     + setUser(name : String, role : String) : void
     + setOnLogout(onLogout : Runnable) : void
     + show(view : ViewId, page : Node) : void
+    + showBookingFor(customerName : String) : void
+    + setOnStopBooking(onStopBooking : Runnable) : void
   }
 }
 
@@ -832,6 +846,17 @@ CustomerFormViewController ..> CustomerProfileViewController : opens
 CustomerFormViewController ..> Toasts
 CustomerFormViewController ..> CustomerManagementController : updateCustomer
 CustomerProfileViewController ..> CustomerFormViewController : Edit
+BookingController --> UserRepository
+AppSession --> "0..1" Customer : bookingFor
+SceneRouter ..> CustomerProfileViewController : Stop
+CustomerProfileViewController ..> AppSession : startBookingFor
+CustomerProfileViewController ..> FlightSearchViewController : Book a flight
+CustomerProfileViewController ..> BookingController : getReservation, cancelReservation
+CustomerProfileViewController ..> ChangeSeatViewController : Change seat
+CustomerProfileViewController ..> ConfirmDialog
+PaymentViewController ..> AppSession : bookingFor
+FlightDetailsViewController ..> AppSession : bookingFor
+BookingConfirmationViewController ..> CustomerProfileViewController : Back to customer
 PaymentRecordTable ..> PaymentRecord
 PaymentRecordTable ..> Formats
 @enduml
