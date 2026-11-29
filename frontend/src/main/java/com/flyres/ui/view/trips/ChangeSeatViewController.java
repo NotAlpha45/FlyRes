@@ -37,6 +37,10 @@ public class ChangeSeatViewController {
 
     private final ViewContext context;
     private Reservation reservation;
+    /** Where Back and a successful change go: the trip's details, or an agent's customer profile. */
+    private Runnable back = () -> { };
+    /** False when an agent changes a customer's seat, so the wording says "the" instead of "your". */
+    private boolean ownTrip = true;
 
     public ChangeSeatViewController(ViewContext context) {
         this.context = context;
@@ -47,23 +51,37 @@ public class ChangeSeatViewController {
         seatMap.selectedSeatProperty().addListener((observable, previous, seat) -> showSelection(seat));
     }
 
-    /** Shows the seat map for {@code trip}, the reservation whose seat is being changed. */
+    /** Shows the seat map for {@code trip}; Back and a successful change return to the trip's details. */
     public void showTrip(ReservationDetails trip) {
+        long reservationId = trip.summary().reservation().getId();
+        showTrip(trip, () -> {
+            TripDetailsViewController details = context.router().goTo(ViewId.TRIP_DETAILS);
+            details.showTrip(reservationId);
+        });
+    }
+
+    /**
+     * Shows the seat map for {@code trip}; Back and a successful change run {@code back}, e.g. an agent's
+     * return to the customer's profile (FLY-15).
+     */
+    public void showTrip(ReservationDetails trip, Runnable back) {
+        this.back = back;
         this.reservation = trip.summary().reservation();
+        this.ownTrip = reservation.getCustomerId() == context.session().requireUser().getId();
         flightLabel.setText(reservation.getFlight().getFlightNumber() + " · "
                 + reservation.getFlight().getRoute().origin().code() + " → "
                 + reservation.getFlight().getRoute().destination().code() + " · "
                 + Formats.dateTime(reservation.getFlight().getDepartureTime()));
-        currentSeatLabel.setText("Your seat is " + reservation.getSeat().label() + ". Pick a free seat to move to; "
-                + "your fare stays " + Formats.money(reservation.getAmountCents()) + ".");
+        currentSeatLabel.setText((ownTrip ? "Your seat is " : "The current seat is ") + reservation.getSeat().label()
+                + ". Pick a free seat to move to; " + (ownTrip ? "your" : "the") + " fare stays "
+                + Formats.money(reservation.getAmountCents()) + ".");
         seatMap.setHighlightedSeat(reservation.getSeat());
         loadSeats();
     }
 
     @FXML
     private void onBack() {
-        TripDetailsViewController details = context.router().goTo(ViewId.TRIP_DETAILS);
-        details.showTrip(reservation.getId());
+        back.run();
     }
 
     @FXML
@@ -78,11 +96,12 @@ public class ChangeSeatViewController {
         if (target == null) {
             return;
         }
-        boolean confirmed = ConfirmDialog.show(changeButton, "Change your seat?",
+        String whose = ownTrip ? "your" : "the";
+        boolean confirmed = ConfirmDialog.show(changeButton, ownTrip ? "Change your seat?" : "Change the seat?",
                 "Move from " + reservation.getSeat().label() + " to " + target.label() + " on "
-                        + reservation.getFlight().getFlightNumber() + "? Your fare stays "
-                        + Formats.money(reservation.getAmountCents()) + " and your confirmation code stays "
-                        + reservation.getConfirmationCode() + ".",
+                        + reservation.getFlight().getFlightNumber() + "? " + (ownTrip ? "Your" : "The")
+                        + " fare stays " + Formats.money(reservation.getAmountCents()) + " and " + whose
+                        + " confirmation code stays " + reservation.getConfirmationCode() + ".",
                 "Change seat");
         if (!confirmed) {
             return;

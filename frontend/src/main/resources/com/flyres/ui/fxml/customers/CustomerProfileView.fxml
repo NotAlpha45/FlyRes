@@ -21,8 +21,8 @@
         <HBox styleClass="card-header">
             <Label fx:id="nameLabel" styleClass="card-title"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="editButton" text="Edit" onAction="#onEdit"/>
-            <!-- FLY-15 adds "Book a flight" here. -->
+            <Button text="Edit" onAction="#onEdit"/>
+            <Button text="Book a flight" onAction="#onBookFlight" styleClass="accent"/>
         </HBox>
         <HBox styleClass="detail-row">
             <VBox styleClass="detail-item">

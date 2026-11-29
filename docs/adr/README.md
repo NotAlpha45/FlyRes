@@ -32,3 +32,4 @@ This folder is FlyRes's design log. Each record (ADR) explains **what a feature 
 | [0011](0011-agent-customer-profiles.md) | Agent: find customers and view their profiles | FLY-12 | Accepted |
 | [0012](0012-agent-create-customer.md) | Agent: create a customer profile with a temporary password | FLY-13 | Accepted |
 | [0013](0013-agent-edit-customer.md) | Agent: edit customer details | FLY-14 | Accepted |
+| [0014](0014-agent-acts-for-customer.md) | Agent: book, cancel and change seats on behalf of a customer | FLY-15 | Accepted |

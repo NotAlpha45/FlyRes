@@ -1,6 +1,9 @@
 package com.flyres.ui.view.booking;
 
 import com.flyres.domain.booking.Reservation;
+import com.flyres.domain.user.Customer;
+import com.flyres.ui.view.customers.CustomerProfileViewController;
+import java.util.Optional;
 import com.flyres.ui.component.Formats;
 import com.flyres.ui.navigation.ViewContext;
 import com.flyres.ui.navigation.ViewId;
@@ -48,6 +51,9 @@ public final class BookingConfirmationViewController {
         amountLabel.setText(Formats.money(reservation.getAmountCents()));
         cardLabel.setText("Card ending in " + cardLast4);
         bookedAtLabel.setText(reservation.getCreatedAt().orElseThrow().format(BOOKED_AT));
+        if (context.session().bookingFor().isPresent()) {
+            tripsButton.setText("Back to customer");
+        }
     }
 
     @FXML
@@ -57,6 +63,13 @@ public final class BookingConfirmationViewController {
 
     @FXML
     private void onViewTrips() {
-        context.router().goTo(ViewId.MY_TRIPS);
+        Optional<Customer> customer = context.session().bookingFor();
+        if (customer.isPresent()) {
+            // Back to customer: their profile, whose Trips table now shows the new booking.
+            CustomerProfileViewController profile = context.router().goTo(ViewId.CUSTOMER_PROFILE);
+            profile.showCustomer(customer.get().getId(), "");
+        } else {
+            context.router().goTo(ViewId.MY_TRIPS);
+        }
     }
 }
