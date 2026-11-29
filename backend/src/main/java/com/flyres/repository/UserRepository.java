@@ -1,6 +1,8 @@
 package com.flyres.repository;
 
+import com.flyres.domain.user.Customer;
 import com.flyres.domain.user.User;
+import java.util.List;
 import java.util.Optional;
 
 /** Stores users of every role in one table. Email lookups ignore case. */
@@ -17,4 +19,11 @@ public interface UserRepository {
 
     /** Inserts a new user and returns it with its generated id. */
     User insert(NewUser user);
+
+    /**
+     * Customers (never staff) whose first name, last name, "first last", email or phone contains
+     * {@code query}, ignoring case, sorted by last then first name. {@code %} and {@code _} match literally;
+     * a blank query returns every customer.
+     */
+    List<Customer> searchCustomers(String query);
 }

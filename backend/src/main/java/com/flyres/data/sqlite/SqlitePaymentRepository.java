@@ -3,6 +3,7 @@ package com.flyres.data.sqlite;
 import com.flyres.common.exception.DataAccessException;
 import com.flyres.data.DatabaseManager;
 import com.flyres.domain.booking.Payment;
+import com.flyres.domain.booking.PaymentRecord;
 import com.flyres.domain.booking.PaymentStatus;
 import com.flyres.repository.PaymentRepository;
 import java.sql.PreparedStatement;
@@ -10,6 +11,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -67,6 +70,40 @@ public final class SqlitePaymentRepository implements PaymentRepository {
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not refund the payment for reservation " + reservationId, e);
+        }
+    }
+
+    @Override
+    public List<PaymentRecord> findRecordsByCustomer(long customerId) {
+        String sql = """
+                SELECT r.confirmation_code, f.flight_number, p.amount_cents, p.cardholder_name, p.card_last4,
+                       p.status, p.paid_at, p.refunded_at
+                FROM payments p
+                JOIN reservations r ON r.id = p.reservation_id
+                JOIN seats s ON s.id = r.seat_id
+                JOIN flights f ON f.id = s.flight_id
+                WHERE r.customer_id = ?
+                ORDER BY p.paid_at DESC, p.id DESC""";
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setLong(1, customerId);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<PaymentRecord> found = new ArrayList<>();
+                while (rows.next()) {
+                    String refundedAt = rows.getString("refunded_at");
+                    found.add(new PaymentRecord(
+                            rows.getString("confirmation_code"),
+                            rows.getString("flight_number"),
+                            rows.getLong("amount_cents"),
+                            rows.getString("cardholder_name"),
+                            rows.getString("card_last4"),
+                            PaymentStatus.valueOf(rows.getString("status")),
+                            LocalDateTime.parse(rows.getString("paid_at")),
+                            refundedAt == null ? null : LocalDateTime.parse(refundedAt)));
+                }
+                return found;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not load the payments of customer " + customerId, e);
         }
     }
 

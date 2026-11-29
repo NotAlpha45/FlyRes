@@ -151,6 +151,11 @@ class BookingControllerTest {
             public void markRefunded(long reservationId, LocalDateTime at) {
                 paymentRepository.markRefunded(reservationId, at);
             }
+
+            @Override
+            public List<com.flyres.domain.booking.PaymentRecord> findRecordsByCustomer(long customerId) {
+                return paymentRepository.findRecordsByCustomer(customerId);
+            }
         };
         BookingController failingBooking = new BookingController(reservations, seats,
                 new SqliteFlightRepository(database), new PaymentController(failingPayments, FlightFixture.NOW),
@@ -387,6 +392,11 @@ class BookingControllerTest {
             @Override
             public void markRefunded(long reservationId, LocalDateTime at) {
                 throw new IllegalStateException("simulated refund failure");
+            }
+
+            @Override
+            public List<com.flyres.domain.booking.PaymentRecord> findRecordsByCustomer(long customerId) {
+                return paymentRepository.findRecordsByCustomer(customerId);
             }
         };
         BookingController failing = new BookingController(reservations, seats, new SqliteFlightRepository(database),
