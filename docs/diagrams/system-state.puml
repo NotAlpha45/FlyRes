@@ -8,7 +8,7 @@ hide empty description
 
 state Starting {
   [*] --> OpeningDatabase
-  OpeningDatabase --> CreatingDatabase : ~~/.flyres/flyres.db missing
+  OpeningDatabase --> CreatingDatabase : .flyres/flyres.db in the\nhome folder is missing
   CreatingDatabase --> Ready : schema.sql + seed.sql\napplied in one transaction
   OpeningDatabase --> Ready : file exists and is valid
 }
