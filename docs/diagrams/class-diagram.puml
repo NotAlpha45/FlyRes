@@ -11,6 +11,8 @@ package "com.flyres" {
     + authentication() : AuthenticationController
     + flightSearch() : FlightSearchController
     + payments() : PaymentController
+    + booking() : BookingController
+    + customers() : CustomerManagementController
     + close() : void
   }
 }
@@ -68,6 +70,12 @@ package "com.flyres.control" {
   class ConfirmationCodeGenerator <<utility>> {
     ~ ConfirmationCodeGenerator(random : Random)
     ~ next(reservations : ReservationRepository) : String
+  }
+  class CustomerManagementController <<control>> {
+    + {static} CUSTOMER_NOT_FOUND : String
+    + CustomerManagementController(users : UserRepository, reservations : ReservationRepository, payments : PaymentRepository, clock : Clock)
+    + searchCustomers(actor : User, query : String) : List<Customer>
+    + getCustomerProfile(actor : User, customerId : long) : CustomerProfile
   }
 }
 
@@ -143,6 +151,17 @@ package "com.flyres.domain.booking" {
   class MyTrips <<record>> {
     + {static} of(summaries : List<ReservationSummary>) : MyTrips
     + isEmpty() : boolean
+  }
+  class PaymentRecord <<record>> {
+    confirmationCode : String
+    flightNumber : String
+    amountCents : long
+    cardholderName : String
+    cardLast4 : String
+    status : PaymentStatus
+    paidAt : LocalDateTime
+    refundedAt : LocalDateTime
+    + isRefunded() : boolean
   }
   enum ReservationStatus <<entity>> {
     PENDING
@@ -255,6 +274,11 @@ package "com.flyres.domain.user" {
   class UserFactory <<factory>> {
     + {static} create(role : Role, id : long, email : String, firstName : String, lastName : String, phone : String, createdAt : LocalDateTime) : User
   }
+  class CustomerProfile <<record>> {
+    customer : Customer
+    reservations : List<ReservationSummary>
+    payments : List<PaymentRecord>
+  }
 }
 
 package "com.flyres.repository" {
@@ -263,6 +287,7 @@ package "com.flyres.repository" {
     + findCredentialsByEmail(email : String) : Optional<UserCredentials>
     + existsByEmail(email : String) : boolean
     + insert(user : NewUser) : User
+    + searchCustomers(query : String) : List<Customer>
   }
   interface AirportRepository {
     + findAll() : List<Airport>
@@ -276,6 +301,7 @@ package "com.flyres.repository" {
     + insert(reservationId : long, payment : Payment) : Payment
     + findByReservationId(reservationId : long) : Optional<Payment>
     + markRefunded(reservationId : long, at : LocalDateTime) : void
+    + findRecordsByCustomer(customerId : long) : List<PaymentRecord>
   }
   interface ReservationRepository {
     + insert(reservation : Reservation) : Reservation
@@ -418,6 +444,8 @@ package "com.flyres.ui.navigation" {
     MY_TRIPS
     TRIP_DETAILS
     CHANGE_SEAT
+    CUSTOMERS
+    CUSTOMER_PROFILE
     BOOKING_PAYMENT
     BOOKING_CONFIRMATION
     COMPONENT_DEMO
@@ -455,6 +483,10 @@ package "com.flyres.ui.component" {
     + addActionColumn(buttonText : String, action : Consumer<ReservationSummary>) : void
     + {static} statusText(trip : ReservationSummary) : String
     + {static} statusBadge(trip : ReservationSummary) : Label
+  }
+  class PaymentRecordTable {
+    + setEmptyMessage(message : String) : void
+    + {static} statusBadge(payment : PaymentRecord) : Label
   }
   class PaymentForm {
     + toDetails() : PaymentDetails
@@ -510,6 +542,17 @@ package "com.flyres.ui.view.booking" {
   class BookingConfirmationViewController <<boundary>> {
     + BookingConfirmationViewController(context : ViewContext)
     + showReservation(reservation : Reservation, cardLast4 : String) : void
+  }
+}
+
+package "com.flyres.ui.view.customers" {
+  class CustomerListViewController <<boundary>> {
+    + CustomerListViewController(context : ViewContext)
+    + restoreSearch(query : String) : void
+  }
+  class CustomerProfileViewController <<boundary>> {
+    + CustomerProfileViewController(context : ViewContext)
+    + showCustomer(customerId : long, returnQuery : String) : void
   }
 }
 
@@ -649,6 +692,20 @@ Flight --> FlightStatus
 Flight "1" *-- "1..*" Seat : seats
 FlightSummary --> "1" Flight
 
+FlyResBackend --> CustomerManagementController
+CustomerManagementController --> UserRepository
+CustomerManagementController --> ReservationRepository
+CustomerManagementController --> PaymentRepository
+CustomerManagementController ..> Access
+CustomerManagementController ..> CustomerProfile : creates
+CustomerManagementController ..> NotFoundException : throws
+CustomerProfile --> "1" Customer
+CustomerProfile "1" o-- "*" ReservationSummary : trips
+CustomerProfile "1" o-- "*" PaymentRecord : payments
+PaymentRecord --> PaymentStatus
+PaymentRepository ..> PaymentRecord
+UserRepository ..> Customer
+
 ' ---------- Frontend ----------
 Launcher ..> FlyResApp : launches
 FlyResApp --> FlyResBackend
@@ -718,4 +775,15 @@ TripDetailsViewController ..> TripTable : statusBadge
 BookingConfirmationViewController ..> MyTripsViewController : View my trips
 TripTable ..> ReservationSummary
 TripTable ..> Formats
+CustomerListViewController --> ViewContext
+CustomerListViewController ..> CustomerManagementController : searchCustomers
+CustomerListViewController ..> CustomerProfileViewController : opens
+CustomerProfileViewController --> ViewContext
+CustomerProfileViewController --> TripTable
+CustomerProfileViewController --> PaymentRecordTable
+CustomerProfileViewController ..> CustomerManagementController : getCustomerProfile
+CustomerProfileViewController ..> CustomerListViewController : restoreSearch
+CustomerProfileViewController ..> Toasts
+PaymentRecordTable ..> PaymentRecord
+PaymentRecordTable ..> Formats
 @enduml
