@@ -6,13 +6,13 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- An agent's form for a customer's details. FLY-13 uses it to create a profile; FLY-14 adds edit mode. -->
+<!-- An agent's form for a customer's details: creates a profile (FLY-13) or edits one (FLY-14). -->
 <VBox xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.flyres.ui.view.customers.CustomerFormViewController"
       styleClass="page">
 
     <HBox styleClass="button-row">
-        <Button text="← Back to Customers" onAction="#onCancel" styleClass="flat"/>
+        <Button fx:id="backButton" text="← Back to Customers" onAction="#onCancel" styleClass="flat"/>
     </HBox>
 
     <VBox styleClass="card,customer-form">

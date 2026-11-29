@@ -77,7 +77,14 @@ package "com.flyres.control" {
     + searchCustomers(actor : User, query : String) : List<Customer>
     + getCustomerProfile(actor : User, customerId : long) : CustomerProfile
     + createCustomer(actor : User, request : NewCustomerRequest) : CreatedCustomer
+    + updateCustomer(actor : User, customerId : long, update : CustomerUpdate) : Customer
     ~ {static} temporaryPassword(random : Random) : String
+  }
+  class CustomerUpdate <<record>> {
+    firstName : String
+    lastName : String
+    email : String
+    phone : String
   }
   class CustomerFields <<utility>> {
     ~ {static} DUPLICATE_EMAIL : String
@@ -302,7 +309,9 @@ package "com.flyres.repository" {
     + findById(id : long) : Optional<User>
     + findCredentialsByEmail(email : String) : Optional<UserCredentials>
     + existsByEmail(email : String) : boolean
+    + existsByEmailExcluding(email : String, userId : long) : boolean
     + insert(user : NewUser) : User
+    + updateProfile(userId : long, firstName : String, lastName : String, email : String, phone : String) : void
     + searchCustomers(query : String) : List<Customer>
   }
   interface AirportRepository {
@@ -572,6 +581,7 @@ package "com.flyres.ui.view.customers" {
   }
   class CustomerFormViewController <<boundary>> {
     + CustomerFormViewController(context : ViewContext)
+    + editCustomer(customer : Customer, returnQuery : String) : void
   }
 }
 
@@ -728,6 +738,7 @@ AuthenticationController ..> CustomerFields
 CustomerFields ..> ValidationErrors
 CustomerFields ..> Validators
 CreatedCustomer --> "1" Customer
+CustomerManagementController ..> CustomerUpdate
 CustomerProfile --> "1" Customer
 CustomerProfile "1" o-- "*" ReservationSummary : trips
 CustomerProfile "1" o-- "*" PaymentRecord : payments
@@ -819,6 +830,8 @@ CustomerFormViewController --> FormValidator
 CustomerFormViewController ..> CustomerManagementController : createCustomer
 CustomerFormViewController ..> CustomerProfileViewController : opens
 CustomerFormViewController ..> Toasts
+CustomerFormViewController ..> CustomerManagementController : updateCustomer
+CustomerProfileViewController ..> CustomerFormViewController : Edit
 PaymentRecordTable ..> PaymentRecord
 PaymentRecordTable ..> Formats
 @enduml

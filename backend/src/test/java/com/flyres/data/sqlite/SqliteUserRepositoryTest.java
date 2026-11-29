@@ -187,6 +187,49 @@ class SqliteUserRepositoryTest {
         assertEquals("100\\%\\_a\\\\b", SqliteUserRepository.escapeLike("100%_a\\b"));
     }
 
+    // ---------- existsByEmailExcluding, updateProfile (FLY-14) ----------
+
+    @Test
+    void existsByEmailExcluding_onlyOwnEmail_returnsFalse() {
+        User maya = repository.insert(person(Role.CUSTOMER, "Maya", "Patel", "maya@example.com", null));
+
+        assertFalse(repository.existsByEmailExcluding("MAYA@example.com", maya.getId()));
+    }
+
+    @Test
+    void existsByEmailExcluding_emailOfAnotherUserInAnyCase_returnsTrue() {
+        repository.insert(person(Role.CUSTOMER, "Maya", "Patel", "maya@example.com", null));
+        User omar = repository.insert(person(Role.CUSTOMER, "Omar", "Haddad", "omar@example.com", null));
+
+        assertTrue(repository.existsByEmailExcluding("Maya@Example.com", omar.getId()));
+        assertFalse(repository.existsByEmailExcluding("nobody@example.com", omar.getId()));
+    }
+
+    @Test
+    void updateProfile_existingUser_replacesDetailsAndKeepsPasswordRoleAndCreation() {
+        User saved = repository.insert(person(Role.CUSTOMER, "Omar", "Haddad", "omar@example.com", "587-555-0199"));
+
+        repository.updateProfile(saved.getId(), "Omar", "Haddad-Khan", "omar.k@example.com", null);
+
+        User updated = repository.findById(saved.getId()).orElseThrow();
+        assertEquals("Omar Haddad-Khan", updated.getFullName());
+        assertEquals("omar.k@example.com", updated.getEmail());
+        assertTrue(updated.getPhone().isEmpty());
+        assertEquals(Role.CUSTOMER, updated.getRole());
+        assertEquals(CREATED, updated.getCreatedAt());
+        assertEquals("hash", repository.findCredentialsByEmail("omar.k@example.com").orElseThrow().password().hash());
+        assertTrue(repository.findCredentialsByEmail("omar@example.com").isEmpty());
+    }
+
+    @Test
+    void updateProfile_emailOfAnotherUser_throwsDataAccessException() {
+        repository.insert(person(Role.CUSTOMER, "Maya", "Patel", "maya@example.com", null));
+        User omar = repository.insert(person(Role.CUSTOMER, "Omar", "Haddad", "omar@example.com", null));
+
+        assertThrows(DataAccessException.class,
+                () -> repository.updateProfile(omar.getId(), "Omar", "Haddad", "maya@example.com", null));
+    }
+
     private static List<String> names(List<Customer> customers) {
         return customers.stream().map(User::getFullName).toList();
     }
