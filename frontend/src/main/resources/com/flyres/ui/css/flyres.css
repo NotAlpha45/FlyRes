@@ -379,6 +379,30 @@
     -fx-text-fill: -color-danger-fg;
 }
 
+/* Payment badges on a customer's profile (FLY-12). */
+.status-badge.status-paid {
+    -fx-background-color: -color-success-subtle;
+    -fx-text-fill: -color-success-fg;
+}
+
+.status-badge.status-refunded {
+    -fx-background-color: -color-neutral-subtle;
+    -fx-text-fill: -color-fg-muted;
+}
+
+/* Agent Customers screen. */
+.search-field {
+    -fx-pref-width: 360px;
+}
+
+.customer-table {
+    -fx-pref-height: 360px;
+}
+
+.payment-table {
+    -fx-pref-height: 200px;
+}
+
 .data-table .action-column {
     -fx-alignment: center;
 }

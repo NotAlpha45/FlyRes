@@ -22,6 +22,9 @@ public enum ViewId {
     TRIP_DETAILS("Trip details", "trips/TripDetailsView.fxml", true),
     /** Opened from Trip details; not listed in the sidebar. */
     CHANGE_SEAT("Change seat", "trips/ChangeSeatView.fxml", true),
+    CUSTOMERS("Customers", "customers/CustomerListView.fxml", true, Role.AGENT),
+    /** Opened from Customers; not listed in the sidebar. */
+    CUSTOMER_PROFILE("Customer profile", "customers/CustomerProfileView.fxml", true),
     /** Opened from a search result; not listed in the sidebar. */
     FLIGHT_DETAILS("Flight details", "search/FlightDetailsView.fxml", true),
     /** Opened after choosing a seat; not listed in the sidebar. */
