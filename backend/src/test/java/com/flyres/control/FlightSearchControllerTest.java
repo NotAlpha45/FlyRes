@@ -19,6 +19,7 @@ import com.flyres.data.sqlite.SqliteSeatRepository;
 import com.flyres.domain.flight.FlightDetails;
 import com.flyres.domain.flight.FlightStatus;
 import com.flyres.domain.flight.FlightSummary;
+import com.flyres.domain.flight.ScheduleQuery;
 import com.flyres.domain.flight.SeatAvailability;
 import com.flyres.domain.flight.SearchCriteria;
 import com.flyres.domain.user.Role;
@@ -255,8 +256,126 @@ class FlightSearchControllerTest {
     }
 
     @Test
-    void listAirports_asAdmin_throwsAccessDeniedException() {
-        assertThrows(AccessDeniedException.class, () -> search.listAirports(ADMIN));
-        assertThrows(AccessDeniedException.class, () -> search.listAirlines(ADMIN));
+    void listAirportsAndAirlines_asAdmin_returnsAllForTheScheduleFilters() {
+        assertEquals(3, search.listAirports(ADMIN).size());
+        assertEquals(2, search.listAirlines(ADMIN).size());
+    }
+
+    @Test
+    void listAirports_noUser_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> search.listAirports(null));
+        assertThrows(AccessDeniedException.class, () -> search.listAirlines(null));
+    }
+
+    // ---------- getSchedule (FLY-16) ----------
+
+    private List<FlightSummary> schedule(User actor, LocalDate from, LocalDate to, String airline, String origin) {
+        return search.getSchedule(actor, new ScheduleQuery(from, to, airline, origin));
+    }
+
+    @Test
+    void getSchedule_defaultRange_returnsUpcomingSorted() {
+        List<FlightSummary> results = schedule(AGENT, TODAY, TODAY.plusDays(7), null, null);
+
+        assertEquals(List.of("AC104", "AC108", "WS300", "WS200"), numbers(results));
+    }
+
+    @Test
+    void getSchedule_asAdmin_returnsEveryRoute() {
+        List<FlightSummary> results = schedule(ADMIN, TODAY, TODAY.plusDays(7), null, null);
+
+        assertEquals(List.of("AC104", "AC108", "WS300", "WS200"), numbers(results));
+    }
+
+    @Test
+    void getSchedule_excludesDepartedToday() {
+        List<FlightSummary> results = schedule(AGENT, TODAY, TODAY, null, null);
+
+        // AC100 left this morning and AC102 departs exactly now; AC104 later today is shown.
+        assertEquals(List.of("AC104"), numbers(results));
+    }
+
+    @Test
+    void getSchedule_excludesArchived() {
+        List<FlightSummary> results = schedule(AGENT, TODAY.plusDays(2), TODAY.plusDays(2), null, null);
+
+        // AC106 on that day is archived.
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    void getSchedule_airlineFilter_returnsOnlyThatAirline() {
+        List<FlightSummary> results = schedule(AGENT, TODAY, TODAY.plusDays(7), " ws ", null);
+
+        assertEquals(List.of("WS300", "WS200"), numbers(results));
+    }
+
+    @Test
+    void getSchedule_originFilter_returnsOnlyDeparturesFromThatAirport() {
+        assertEquals(4, schedule(AGENT, TODAY, TODAY.plusDays(7), null, "YYC").size());
+        assertTrue(schedule(AGENT, TODAY, TODAY.plusDays(7), null, "YVR").isEmpty());
+    }
+
+    @Test
+    void getSchedule_load_countsConfirmedSeatsOnly() {
+        FlightSummary ac104 = schedule(AGENT, TODAY, TODAY, null, null).get(0);
+
+        // 4 seats; 1A is CONFIRMED and 1B CANCELLED, so 1 booked and 3 free.
+        assertEquals(4, ac104.flight().getAircraft().capacity());
+        assertEquals(3, ac104.availableSeats());
+    }
+
+    @Test
+    void getSchedule_rangeCrossingMonthBoundary_works() {
+        List<FlightSummary> results = schedule(AGENT, TODAY, LocalDate.of(2030, 4, 9), null, null);
+
+        assertEquals(4, results.size());
+    }
+
+    @Test
+    void getSchedule_thirtyOneDays_isAllowed() {
+        assertEquals(4, schedule(AGENT, TODAY, TODAY.plusDays(30), null, null).size());
+    }
+
+    @Test
+    void getSchedule_rangeTooLong_throwsValidationException() {
+        ValidationException e = assertInvalid(() -> schedule(AGENT, TODAY, TODAY.plusDays(31), null, null));
+
+        assertEquals(List.of(FlightSearchController.TO), List.copyOf(e.getFieldErrors().keySet()));
+    }
+
+    @Test
+    void getSchedule_toBeforeFrom_throwsValidationException() {
+        ValidationException e = assertInvalid(() -> schedule(AGENT, TODAY.plusDays(3), TODAY.plusDays(1), null, null));
+
+        assertEquals(List.of(FlightSearchController.TO), List.copyOf(e.getFieldErrors().keySet()));
+    }
+
+    @Test
+    void getSchedule_fromInThePast_throwsValidationException() {
+        ValidationException e = assertInvalid(() -> schedule(AGENT, TODAY.minusDays(1), TODAY, null, null));
+
+        assertEquals(List.of(FlightSearchController.FROM), List.copyOf(e.getFieldErrors().keySet()));
+    }
+
+    @Test
+    void getSchedule_missingDates_throwsValidationExceptionForBoth() {
+        ValidationException e = assertInvalid(() -> schedule(AGENT, null, null, null, null));
+
+        assertEquals(List.of(FlightSearchController.FROM, FlightSearchController.TO),
+                List.copyOf(e.getFieldErrors().keySet()));
+    }
+
+    @Test
+    void getSchedule_unknownAirlineAndOrigin_throwsValidationException() {
+        ValidationException e = assertInvalid(() -> schedule(AGENT, TODAY, TODAY, "ZZ", "ZZZ"));
+
+        assertEquals(List.of(AIRLINE, ORIGIN), List.copyOf(e.getFieldErrors().keySet()));
+    }
+
+    @Test
+    void getSchedule_asCustomer_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> schedule(CUSTOMER, TODAY, TODAY, null, null));
+        assertThrows(AccessDeniedException.class, () -> schedule(null, TODAY, TODAY, null, null));
     }
 }
