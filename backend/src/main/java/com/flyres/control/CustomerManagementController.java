@@ -23,7 +23,8 @@ import java.util.Random;
 
 /**
  * &lt;&lt;control&gt;&gt; Customer management for flight agents: find customers, open a customer's profile
- * with their trips and payment records, and create customer profiles with a temporary password. Every method is for {@code AGENT}s only, and only customer
+ * with their trips and payment records, create customer profiles with a temporary password, and edit a
+ * customer's details. Every method is for {@code AGENT}s only, and only customer
  * accounts can be reached: staff accounts look as if they don't exist.
  */
 public final class CustomerManagementController {
@@ -74,10 +75,7 @@ public final class CustomerManagementController {
     /** One customer's details, trips (newest departure first) and payment records (newest first). */
     public CustomerProfile getCustomerProfile(User actor, long customerId) {
         Access.require(actor, "manage customers", Role.AGENT);
-        User user = users.findById(customerId).orElseThrow(() -> new NotFoundException(CUSTOMER_NOT_FOUND));
-        if (!(user instanceof Customer customer)) {
-            throw new NotFoundException(CUSTOMER_NOT_FOUND);
-        }
+        Customer customer = requireCustomer(customerId);
         List<ReservationSummary> trips = reservations.findByCustomer(customerId).stream()
                 .map(reservation -> reservation.summaryAt(clock))
                 .sorted(NEWEST_DEPARTURE_FIRST)
@@ -107,6 +105,36 @@ public final class CustomerManagementController {
                 hasher.hash(temporaryPassword),
                 LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         return new CreatedCustomer((Customer) users.insert(customer), temporaryPassword);
+    }
+
+    /**
+     * Replaces a customer's name, email and phone and returns the updated customer. The password, role,
+     * reservations and payments are untouched; a blank phone clears it.
+     */
+    public Customer updateCustomer(User actor, long customerId, CustomerUpdate update) {
+        Access.require(actor, "manage customers", Role.AGENT);
+        Objects.requireNonNull(update, "update");
+        requireCustomer(customerId);
+        CustomerFields.check(update.firstName(), update.lastName(), update.email(), update.phone())
+                .throwIfAny();
+
+        String email = Validators.normalizeEmail(update.email());
+        if (users.existsByEmailExcluding(email, customerId)) {
+            throw new ValidationException(EMAIL, CustomerFields.DUPLICATE_EMAIL);
+        }
+
+        users.updateProfile(customerId, update.firstName().strip(), update.lastName().strip(), email,
+                Validators.trimToNull(update.phone()));
+        return requireCustomer(customerId);
+    }
+
+    /** The customer with this id; an unknown id and a staff id both throw {@link #CUSTOMER_NOT_FOUND}. */
+    private Customer requireCustomer(long customerId) {
+        User user = users.findById(customerId).orElseThrow(() -> new NotFoundException(CUSTOMER_NOT_FOUND));
+        if (!(user instanceof Customer customer)) {
+            throw new NotFoundException(CUSTOMER_NOT_FOUND);
+        }
+        return customer;
     }
 
     /**

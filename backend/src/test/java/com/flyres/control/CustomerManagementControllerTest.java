@@ -31,6 +31,7 @@ import com.flyres.repository.UserCredentials;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
@@ -280,6 +281,114 @@ class CustomerManagementControllerTest {
         CreatedCustomer created = customers.createCustomer(agent, sam());
 
         assertFalse(created.toString().contains(created.temporaryPassword()));
+    }
+
+    // ---------- updateCustomer ----------
+
+    @Test
+    void updateCustomer_validChange_persists() {
+        Customer updated = customers.updateCustomer(agent, OMAR_ID,
+                new CustomerUpdate(" Omar ", " Haddad-Khan ", "omar@example.com", " 587-555-0123 "));
+
+        assertEquals("Omar Haddad-Khan", updated.getFullName());
+        assertEquals("587-555-0123", updated.getPhone().orElseThrow());
+        Customer reloaded = customers.getCustomerProfile(agent, OMAR_ID).customer();
+        assertEquals(updated.getFullName(), reloaded.getFullName());
+        assertEquals(updated.getPhone(), reloaded.getPhone());
+    }
+
+    @Test
+    void updateCustomer_noChanges_succeeds() {
+        Customer omar = (Customer) user(OMAR_ID);
+
+        Customer updated = customers.updateCustomer(agent, OMAR_ID, new CustomerUpdate(omar.getFirstName(),
+                omar.getLastName(), omar.getEmail(), omar.getPhone().orElse(null)));
+
+        assertEquals(omar.getFullName(), updated.getFullName());
+        assertEquals(omar.getEmail(), updated.getEmail());
+        assertEquals(omar.getPhone(), updated.getPhone());
+    }
+
+    @Test
+    void updateCustomer_newEmail_isTheLoginFromNowOnWithTheSamePassword() {
+        customers.updateCustomer(agent, OMAR_ID,
+                new CustomerUpdate("Omar", "Haddad", "Omar.Haddad@Example.com", null));
+
+        AuthenticationController authentication = new AuthenticationController(users, hasher, now);
+        assertEquals(OMAR_ID, authentication.login("omar.haddad@example.com", "Customer#2026").getId());
+        assertThrows(ValidationException.class, () -> authentication.login("omar@example.com", "Customer#2026"));
+    }
+
+    @Test
+    void updateCustomer_keepsTripsAndPayments() {
+        CustomerProfile before = customers.getCustomerProfile(agent, OMAR_ID);
+
+        customers.updateCustomer(agent, OMAR_ID, new CustomerUpdate("Omar", "Renamed", "omar@example.com", null));
+
+        CustomerProfile after = customers.getCustomerProfile(agent, OMAR_ID);
+        assertEquals(before.reservations().size(), after.reservations().size());
+        assertEquals(before.payments(), after.payments());
+    }
+
+    @Test
+    void updateCustomer_emailTakenByOther_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> customers.updateCustomer(agent,
+                OMAR_ID, new CustomerUpdate("Omar", "Haddad", "maya@example.com", null)));
+
+        assertEquals(Map.of(CustomerManagementController.EMAIL, "An account with this email already exists."),
+                e.getFieldErrors());
+        assertEquals("omar@example.com", user(OMAR_ID).getEmail());
+    }
+
+    @Test
+    void updateCustomer_ownEmailDifferentCase_succeeds() {
+        Customer updated = customers.updateCustomer(agent, MAYA_ID,
+                new CustomerUpdate("Maya", "Patel", "MAYA@EXAMPLE.COM", null));
+
+        assertEquals("maya@example.com", updated.getEmail());
+    }
+
+    @Test
+    void updateCustomer_invalidFields_throwsValidationExceptionAndChangesNothing() {
+        ValidationException e = assertThrows(ValidationException.class, () -> customers.updateCustomer(agent,
+                OMAR_ID, new CustomerUpdate("", "Haddad", "not-an-email", "abc")));
+
+        assertEquals(Set.of(CustomerManagementController.FIRST_NAME, CustomerManagementController.EMAIL,
+                CustomerManagementController.PHONE), e.getFieldErrors().keySet());
+        assertEquals("Omar", user(OMAR_ID).getFirstName());
+    }
+
+    @Test
+    void updateCustomer_blankPhone_clearsPhone() {
+        Customer updated = customers.updateCustomer(agent, MAYA_ID,
+                new CustomerUpdate("Maya", "Patel", "maya@example.com", "   "));
+
+        assertTrue(updated.getPhone().isEmpty());
+        assertTrue(user(MAYA_ID).getPhone().isEmpty());
+    }
+
+    @Test
+    void updateCustomer_staffAccount_throwsNotFoundException() {
+        CustomerUpdate update = new CustomerUpdate("Ann", "Agent", "agent@flyres.ca", null);
+
+        NotFoundException e = assertThrows(NotFoundException.class,
+                () -> customers.updateCustomer(agent, AGENT_ID, update));
+
+        assertEquals(CUSTOMER_NOT_FOUND, e.getMessage());
+        assertEquals("agent@flyres.ca", user(AGENT_ID).getEmail());
+    }
+
+    @Test
+    void updateCustomer_unknownId_throwsNotFoundException() {
+        assertThrows(NotFoundException.class, () -> customers.updateCustomer(agent, 999,
+                new CustomerUpdate("No", "One", "no.one@example.com", null)));
+    }
+
+    @Test
+    void updateCustomer_asCustomer_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> customers.updateCustomer(user(OMAR_ID), OMAR_ID,
+                new CustomerUpdate("Omar", "Hacked", "omar@example.com", null)));
+        assertEquals("Haddad", user(OMAR_ID).getLastName());
     }
 
     // ---------- temporaryPassword ----------
