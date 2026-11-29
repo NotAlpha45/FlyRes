@@ -37,7 +37,7 @@ state LoggedIn {
 
   state CustomerSession {
     [*] --> PromotionsCheck
-    PromotionsCheck --> CustomerHome : first login this month:\nshow up to 3 promotions\n(planned, FLY-21)
+    PromotionsCheck --> CustomerHome : first login this month:\nshow up to 3 promotions\n(planned, FLY-22)
     PromotionsCheck --> CustomerHome : already shown this month\nor none scheduled
     CustomerHome --> Booking : Search flights
     Booking --> CustomerHome : confirmed or abandoned

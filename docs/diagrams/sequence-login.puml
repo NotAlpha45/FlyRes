@@ -55,7 +55,7 @@ end
 deactivate V
 
 note over V, A
-  Planned (FLY-21): for a CUSTOMER, Home calls
+  Planned (FLY-22): for a CUSTOMER, Home calls
   PromotionController.getPromotionsForLogin,
   which picks up to 3 of the month's promotions
   once per month (RandomPromotionSelector).
