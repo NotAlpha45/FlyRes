@@ -73,9 +73,25 @@ package "com.flyres.control" {
   }
   class CustomerManagementController <<control>> {
     + {static} CUSTOMER_NOT_FOUND : String
-    + CustomerManagementController(users : UserRepository, reservations : ReservationRepository, payments : PaymentRepository, clock : Clock)
+    + CustomerManagementController(users : UserRepository, reservations : ReservationRepository, payments : PaymentRepository, hasher : PasswordHasher, clock : Clock, random : Random)
     + searchCustomers(actor : User, query : String) : List<Customer>
     + getCustomerProfile(actor : User, customerId : long) : CustomerProfile
+    + createCustomer(actor : User, request : NewCustomerRequest) : CreatedCustomer
+    ~ {static} temporaryPassword(random : Random) : String
+  }
+  class CustomerFields <<utility>> {
+    ~ {static} DUPLICATE_EMAIL : String
+    ~ {static} check(firstName : String, lastName : String, email : String, phone : String) : ValidationErrors
+  }
+  class NewCustomerRequest <<record>> {
+    firstName : String
+    lastName : String
+    email : String
+    phone : String
+  }
+  class CreatedCustomer <<record>> {
+    customer : Customer
+    temporaryPassword : String
   }
 }
 
@@ -554,6 +570,9 @@ package "com.flyres.ui.view.customers" {
     + CustomerProfileViewController(context : ViewContext)
     + showCustomer(customerId : long, returnQuery : String) : void
   }
+  class CustomerFormViewController <<boundary>> {
+    + CustomerFormViewController(context : ViewContext)
+  }
 }
 
 package "com.flyres.ui.view.shell" {
@@ -699,6 +718,16 @@ CustomerManagementController --> PaymentRepository
 CustomerManagementController ..> Access
 CustomerManagementController ..> CustomerProfile : creates
 CustomerManagementController ..> NotFoundException : throws
+CustomerManagementController --> PasswordHasher
+CustomerManagementController ..> CustomerFields
+CustomerManagementController ..> NewCustomerRequest
+CustomerManagementController ..> CreatedCustomer : creates
+CustomerManagementController ..> NewUser : creates
+CustomerManagementController ..> ValidationException : throws
+AuthenticationController ..> CustomerFields
+CustomerFields ..> ValidationErrors
+CustomerFields ..> Validators
+CreatedCustomer --> "1" Customer
 CustomerProfile --> "1" Customer
 CustomerProfile "1" o-- "*" ReservationSummary : trips
 CustomerProfile "1" o-- "*" PaymentRecord : payments
@@ -784,6 +813,12 @@ CustomerProfileViewController --> PaymentRecordTable
 CustomerProfileViewController ..> CustomerManagementController : getCustomerProfile
 CustomerProfileViewController ..> CustomerListViewController : restoreSearch
 CustomerProfileViewController ..> Toasts
+CustomerListViewController ..> CustomerFormViewController : New customer
+CustomerFormViewController --> ViewContext
+CustomerFormViewController --> FormValidator
+CustomerFormViewController ..> CustomerManagementController : createCustomer
+CustomerFormViewController ..> CustomerProfileViewController : opens
+CustomerFormViewController ..> Toasts
 PaymentRecordTable ..> PaymentRecord
 PaymentRecordTable ..> Formats
 @enduml
