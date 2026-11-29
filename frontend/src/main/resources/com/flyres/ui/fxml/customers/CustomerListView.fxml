@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The agent's Customers screen: search, then open a customer's profile. -->
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.customers.CustomerListViewController"
+      styleClass="page">
+
+    <HBox styleClass="card-header">
+        <TextField fx:id="searchField" promptText="Search by name, email or phone" onAction="#onSearch"
+                   styleClass="search-field"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <!-- FLY-13 adds "New customer" here. -->
+    </HBox>
+
+    <VBox styleClass="card">
+        <Label fx:id="summaryLabel" styleClass="text-muted"/>
+        <TableView fx:id="customerTable" styleClass="data-table,customer-table">
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+            </columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="nameColumn" text="Name" minWidth="160" sortable="false" reorderable="false"/>
+                <TableColumn fx:id="emailColumn" text="Email" minWidth="200" sortable="false" reorderable="false"/>
+                <TableColumn fx:id="phoneColumn" text="Phone" minWidth="120" sortable="false" reorderable="false"/>
+                <TableColumn fx:id="sinceColumn" text="Member since" minWidth="128" sortable="false"
+                             reorderable="false"/>
+                <TableColumn fx:id="actionColumn" minWidth="80" sortable="false" reorderable="false"
+                             styleClass="action-column"/>
+            </columns>
+        </TableView>
+    </VBox>
+</VBox>

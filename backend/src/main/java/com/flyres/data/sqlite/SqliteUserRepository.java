@@ -3,6 +3,7 @@ package com.flyres.data.sqlite;
 import com.flyres.common.exception.DataAccessException;
 import com.flyres.common.security.PasswordHash;
 import com.flyres.data.DatabaseManager;
+import com.flyres.domain.user.Customer;
 import com.flyres.domain.user.Role;
 import com.flyres.domain.user.User;
 import com.flyres.domain.user.UserFactory;
@@ -15,6 +16,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** SQLite implementation of {@link UserRepository}. The {@code email} column is {@code COLLATE NOCASE}. */
@@ -99,6 +102,40 @@ public final class SqliteUserRepository implements UserRepository {
         } catch (SQLException e) {
             throw new DataAccessException("Could not insert user", e);
         }
+    }
+
+    @Override
+    public List<Customer> searchCustomers(String query) {
+        // SQLite's LIKE ignores ASCII case. Every pattern is the same "%query%", with % and _ escaped.
+        String sql = "SELECT " + COLUMNS + """
+                 FROM users
+                WHERE role = 'CUSTOMER'
+                  AND (first_name LIKE ? ESCAPE '\\'
+                       OR last_name LIKE ? ESCAPE '\\'
+                       OR first_name || ' ' || last_name LIKE ? ESCAPE '\\'
+                       OR email LIKE ? ESCAPE '\\'
+                       OR phone LIKE ? ESCAPE '\\')
+                ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE, id""";
+        String pattern = "%" + escapeLike(query == null ? "" : query.strip()) + "%";
+        try (PreparedStatement statement = connection().prepareStatement(sql)) {
+            for (int i = 1; i <= 5; i++) {
+                statement.setString(i, pattern);
+            }
+            try (ResultSet rows = statement.executeQuery()) {
+                List<Customer> found = new ArrayList<>();
+                while (rows.next()) {
+                    found.add((Customer) toUser(rows));
+                }
+                return found;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not search customers", e);
+        }
+    }
+
+    /** Escapes LIKE's wildcards so the user's text is matched literally; {@code \} is the escape character. */
+    static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private Connection connection() {

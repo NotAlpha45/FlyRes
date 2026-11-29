@@ -1,12 +1,14 @@
 package com.flyres.data.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flyres.common.exception.DataAccessException;
 import com.flyres.data.DatabaseManager;
 import com.flyres.domain.booking.Payment;
+import com.flyres.domain.booking.PaymentRecord;
 import com.flyres.domain.booking.PaymentStatus;
 import com.flyres.fixtures.FlightFixture;
 import java.sql.ResultSet;
@@ -122,5 +124,50 @@ class SqlitePaymentRepositoryTest {
     @Test
     void findByReservationId_none_isEmpty() {
         assertTrue(payments.findByReservationId(RESERVATION_ID).isEmpty());
+    }
+
+    // ---------- findRecordsByCustomer (FLY-12) ----------
+
+    /** FlightFixture's customer, who owns CONF01 (id 1) and CANC01 (id 2), both on AC104. */
+    private static final long CUSTOMER_ID = 1;
+    private static final long CANCELLED_RESERVATION_ID = 2;
+
+    @Test
+    void findRecordsByCustomer_twoPayments_newestFirstWithBookingAndFlight() {
+        Payment older = Payment.initiate("Test Customer", "1881", 18900);
+        older.authorize();
+        older.complete(PAID.minusDays(5));
+        payments.insert(CANCELLED_RESERVATION_ID, older);
+        LocalDateTime refundedAt = PAID.minusDays(1);
+        payments.markRefunded(CANCELLED_RESERVATION_ID, refundedAt);
+        payments.insert(RESERVATION_ID, completed());
+
+        List<PaymentRecord> records = payments.findRecordsByCustomer(CUSTOMER_ID);
+
+        assertEquals(List.of("CONF01", "CANC01"), records.stream().map(PaymentRecord::confirmationCode).toList());
+        PaymentRecord paid = records.get(0);
+        assertEquals("AC104", paid.flightNumber());
+        assertEquals(18900, paid.amountCents());
+        assertEquals("Maya Patel", paid.cardholderName());
+        assertEquals("4242", paid.cardLast4());
+        assertEquals(PaymentStatus.COMPLETED, paid.status());
+        assertEquals(PAID, paid.paidAt());
+        assertNull(paid.refundedAt());
+        PaymentRecord refunded = records.get(1);
+        assertTrue(refunded.isRefunded());
+        assertEquals("1881", refunded.cardLast4());
+        assertEquals(refundedAt, refunded.refundedAt());
+    }
+
+    @Test
+    void findRecordsByCustomer_noPayments_isEmpty() {
+        assertTrue(payments.findRecordsByCustomer(CUSTOMER_ID).isEmpty());
+    }
+
+    @Test
+    void findRecordsByCustomer_otherCustomer_seesNoneOfTheirs() {
+        payments.insert(RESERVATION_ID, completed());
+
+        assertTrue(payments.findRecordsByCustomer(999).isEmpty());
     }
 }

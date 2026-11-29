@@ -17,6 +17,7 @@ import com.flyres.domain.user.User;
 import com.flyres.repository.NewUser;
 import com.flyres.repository.UserCredentials;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,6 +114,85 @@ class SqliteUserRepositoryTest {
             assertInstanceOf(FlightAgent.class, users.findCredentialsByEmail("agent@flyres.ca").orElseThrow().user());
             assertInstanceOf(Customer.class, users.findCredentialsByEmail("maya@example.com").orElseThrow().user());
         }
+    }
+
+    // ---------- searchCustomers (FLY-12) ----------
+
+    /** Maya Patel, Omar Haddad (email has an underscore), Pat Zimmer (no phone), and staff "Pat Agent". */
+    private void insertSearchPeople() {
+        repository.insert(person(Role.CUSTOMER, "Maya", "Patel", "maya@example.com", "403-555-0142"));
+        repository.insert(person(Role.CUSTOMER, "Omar", "Haddad", "o_haddad@example.com", "587-555-0199"));
+        repository.insert(person(Role.CUSTOMER, "Pat", "Zimmer", "pz@example.com", null));
+        repository.insert(person(Role.AGENT, "Pat", "Agent", "pat.agent@flyres.ca", "403-555-0100"));
+    }
+
+    @Test
+    void searchCustomers_partialName_matchesFirstOrLastNameSortedByLastName() {
+        insertSearchPeople();
+
+        assertEquals(List.of("Maya Patel", "Pat Zimmer"), names(repository.searchCustomers("pat")));
+    }
+
+    @Test
+    void searchCustomers_fullNameInAnyCase_findsCustomer() {
+        insertSearchPeople();
+
+        assertEquals(List.of("Maya Patel"), names(repository.searchCustomers("MAYA patel")));
+    }
+
+    @Test
+    void searchCustomers_emailInOtherCase_findsCustomer() {
+        insertSearchPeople();
+
+        assertEquals(List.of("Maya Patel"), names(repository.searchCustomers("MAYA@EXAMPLE.COM")));
+    }
+
+    @Test
+    void searchCustomers_phoneAsTyped_findsCustomerButNotWithoutDashes() {
+        insertSearchPeople();
+
+        assertEquals(List.of("Maya Patel"), names(repository.searchCustomers("403-555")));
+        assertTrue(repository.searchCustomers("403555").isEmpty());
+    }
+
+    @Test
+    void searchCustomers_staffMatch_isExcluded() {
+        insertSearchPeople();
+
+        assertTrue(repository.searchCustomers("flyres.ca").isEmpty());
+        assertTrue(repository.searchCustomers("Agent").isEmpty());
+    }
+
+    @Test
+    void searchCustomers_blankQuery_returnsEveryCustomerSorted() {
+        insertSearchPeople();
+
+        List<Customer> all = repository.searchCustomers("   ");
+
+        assertEquals(List.of("Omar Haddad", "Maya Patel", "Pat Zimmer"), names(all));
+        assertEquals(all, repository.searchCustomers(null));
+    }
+
+    @Test
+    void searchCustomers_wildcardCharacters_matchLiterally() {
+        insertSearchPeople();
+
+        assertTrue(repository.searchCustomers("%").isEmpty());
+        assertEquals(List.of("Omar Haddad"), names(repository.searchCustomers("_")));
+        assertTrue(repository.searchCustomers("\\").isEmpty());
+    }
+
+    @Test
+    void escapeLike_wildcardsAndEscape_areEscaped() {
+        assertEquals("100\\%\\_a\\\\b", SqliteUserRepository.escapeLike("100%_a\\b"));
+    }
+
+    private static List<String> names(List<Customer> customers) {
+        return customers.stream().map(User::getFullName).toList();
+    }
+
+    private static NewUser person(Role role, String first, String last, String email, String phone) {
+        return new NewUser(role, email, first, last, phone, HASH, CREATED);
     }
 
     private static NewUser newUser(String email, String phone) {
