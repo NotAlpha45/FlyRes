@@ -1,14 +1,19 @@
 package com.flyres.ui.navigation;
 
 import com.flyres.FlyResBackend;
+import com.flyres.domain.user.Customer;
 import com.flyres.domain.user.User;
 import com.flyres.ui.AppSession;
 import com.flyres.ui.component.Toasts;
+import com.flyres.ui.view.customers.CustomerProfileViewController;
 import com.flyres.ui.view.shell.AppShellViewController;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URL;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -30,6 +35,9 @@ public final class SceneRouter {
     private static final double HEIGHT = 720;
     private static final double MIN_WIDTH = 900;
     private static final double MIN_HEIGHT = 600;
+    /** The screens of the booking flow; going anywhere else ends an agent's "on behalf of" booking. */
+    private static final Set<ViewId> BOOKING_FLOW = EnumSet.of(
+            ViewId.FLIGHT_SEARCH, ViewId.FLIGHT_DETAILS, ViewId.BOOKING_PAYMENT, ViewId.BOOKING_CONFIRMATION);
 
     private final AppSession session;
     private final ViewContext context;
@@ -45,6 +53,7 @@ public final class SceneRouter {
         this.shellView = load(shellLoader);
         this.shell = shellLoader.getController();
         shell.setOnLogout(this::logout);
+        shell.setOnStopBooking(this::stopBookingFor);
 
         StackPane root = new StackPane(page);
         Toasts.install(root);
@@ -62,10 +71,15 @@ public final class SceneRouter {
      */
     public <C> C goTo(ViewId view) {
         ViewId target = view.inShell() && !session.isLoggedIn() ? ViewId.LOGIN : view;
+        if (!BOOKING_FLOW.contains(target)) {
+            // Leaving the booking flow ends an agent's "on behalf of" booking.
+            session.stopBookingFor();
+        }
         FXMLLoader loader = loader(target.resourcePath());
         Parent content = load(loader);
         if (target.inShell()) {
             shell.show(target, content);
+            shell.showBookingFor(session.bookingFor().map(Customer::getFullName).orElse(null));
             page.getChildren().setAll(shellView);
         } else {
             page.getChildren().setAll(content);
@@ -77,8 +91,24 @@ public final class SceneRouter {
     public void startSession(User user) {
         session.login(user);
         shell.setUser(user.getFullName(), user.getRole().displayName());
-        shell.setNavigation(ViewId.sidebarItems(user.getRole()), this::goTo);
+        shell.setNavigation(ViewId.sidebarItems(user.getRole()), view -> {
+            // The sidebar always starts afresh, even on a booking-flow screen such as Search flights.
+            session.stopBookingFor();
+            goTo(view);
+        });
         goTo(ViewId.HOME);
+    }
+
+    /** Stop on the "Booking for …" banner: ends the flow and returns to that customer's profile. */
+    private void stopBookingFor() {
+        Optional<Customer> customer = session.bookingFor();
+        session.stopBookingFor();
+        if (customer.isPresent()) {
+            CustomerProfileViewController profile = goTo(ViewId.CUSTOMER_PROFILE);
+            profile.showCustomer(customer.get().getId(), "");
+        } else {
+            goTo(ViewId.FLIGHT_SEARCH);
+        }
     }
 
     /** Ends the session and returns to the login screen. */
