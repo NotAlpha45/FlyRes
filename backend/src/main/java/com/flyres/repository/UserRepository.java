@@ -17,8 +17,17 @@ public interface UserRepository {
     /** Returns true if any user already has this email. */
     boolean existsByEmail(String email);
 
+    /** Returns true if a user other than {@code userId} has this email, ignoring case. */
+    boolean existsByEmailExcluding(String email, long userId);
+
     /** Inserts a new user and returns it with its generated id. */
     User insert(NewUser user);
+
+    /**
+     * Replaces the name, email and phone of user {@code userId}; {@code phone} may be null. The password,
+     * role and creation time never change here.
+     */
+    void updateProfile(long userId, String firstName, String lastName, String email, String phone);
 
     /**
      * Customers (never staff) whose first name, last name, "first last", email or phone contains

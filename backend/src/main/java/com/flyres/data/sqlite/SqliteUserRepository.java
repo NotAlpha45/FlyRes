@@ -79,6 +79,35 @@ public final class SqliteUserRepository implements UserRepository {
     }
 
     @Override
+    public boolean existsByEmailExcluding(String email, long userId) {
+        String sql = "SELECT 1 FROM users WHERE email = ? AND id <> ?";
+        try (PreparedStatement statement = connection().prepareStatement(sql)) {
+            statement.setString(1, email);
+            statement.setLong(2, userId);
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next();
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not check whether an email is taken", e);
+        }
+    }
+
+    @Override
+    public void updateProfile(long userId, String firstName, String lastName, String email, String phone) {
+        String sql = "UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ? WHERE id = ?";
+        try (PreparedStatement statement = connection().prepareStatement(sql)) {
+            statement.setString(1, firstName);
+            statement.setString(2, lastName);
+            statement.setString(3, email);
+            statement.setString(4, phone);
+            statement.setLong(5, userId);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not update user " + userId, e);
+        }
+    }
+
+    @Override
     public User insert(NewUser user) {
         String sql = """
                 INSERT INTO users (role, email, password_hash, password_salt, first_name, last_name, phone, created_at)
