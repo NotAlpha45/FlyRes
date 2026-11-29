@@ -11,6 +11,7 @@ import com.flyres.domain.booking.PaymentDetails;
 import com.flyres.domain.flight.Flight;
 import com.flyres.domain.flight.SearchCriteria;
 import com.flyres.domain.flight.Seat;
+import com.flyres.domain.user.Customer;
 import com.flyres.ui.component.Formats;
 import com.flyres.ui.component.PaymentForm;
 import com.flyres.ui.component.Toasts;
@@ -60,7 +61,9 @@ public final class PaymentViewController {
         departureLabel.setText(Formats.dateTime(flight.getDepartureTime()));
         seatLabel.setText("Seat " + seat.label());
         totalLabel.setText(Formats.money(flight.getPriceCents()));
-        paymentForm.setCardholderName(context.session().requireUser().getFullName());
+        // Prefilled with the traveller's name; an agent may type a different cardholder.
+        paymentForm.setCardholderName(context.session().bookingFor().map(Customer::getFullName)
+                .orElse(context.session().requireUser().getFullName()));
         payButton.setText("Pay " + Formats.money(flight.getPriceCents()));
     }
 
@@ -80,9 +83,11 @@ public final class PaymentViewController {
         PaymentDetails details = paymentForm.toDetails();
         boolean booked = false;
         try {
+            // The traveller: the customer an agent is booking for, otherwise the logged-in customer.
+            long customerId = context.session().bookingFor().map(Customer::getId)
+                    .orElse(context.session().requireUser().getId());
             BookingConfirmation booking = context.backend().booking().book(context.session().requireUser(),
-                    new BookingRequest(context.session().requireUser().getId(), flight.getId(), seat.id(),
-                            flight.getPriceCents(), details));
+                    new BookingRequest(customerId, flight.getId(), seat.id(), flight.getPriceCents(), details));
             booked = true;
             BookingConfirmationViewController confirmation = context.router().goTo(ViewId.BOOKING_CONFIRMATION);
             confirmation.showReservation(booking.reservation(), booking.payment().getCardLast4());

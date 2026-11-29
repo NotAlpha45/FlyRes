@@ -403,6 +403,21 @@
     -fx-pref-height: 200px;
 }
 
+/* "Booking for …" banner under the top bar while an agent books for a customer (FLY-15). */
+.booking-banner {
+    -fx-alignment: center-left;
+    -fx-spacing: 16px;
+    -fx-padding: 8px 24px;
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.booking-banner-label {
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-accent-fg;
+}
+
 /* Agent New customer form (FLY-13). */
 .customer-form {
     -fx-max-width: 560px;
