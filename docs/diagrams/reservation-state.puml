@@ -1,0 +1,39 @@
+@startuml reservation-state
+!include style.iuml
+' State of a Reservation (domain.booking.Reservation). Every transition is a method on Reservation; any
+' other call throws IllegalStateException. Keep in sync with ReservationTest.
+title Reservation states (domain.booking.Reservation)
+hide empty description
+
+[*] --> PENDING : Reservation.pending(customerId, seat, flight, amount)\n[seat free, payment completed]
+
+PENDING --> CONFIRMED : confirm(code, at)\n[6-character code]
+
+CONFIRMED --> CONFIRMED : changeSeat(newSeat)\n[free seat on the same flight,\nnot the current seat]
+CONFIRMED --> CANCELLED : cancel(at)\n[customer or agent cancels before departure;\nor the flight is archived]
+CONFIRMED --> COMPLETED : statusAt(clock)\n[flight has departed]
+
+PENDING --> [*] : booking fails\n(nothing is saved)
+CANCELLED --> [*]
+COMPLETED --> [*]
+
+note right of PENDING
+  In memory only, during
+  BookingController.book.
+  Never stored.
+end note
+
+note right of COMPLETED
+  Derived, never stored: the row
+  stays CONFIRMED and statusAt(clock)
+  reports COMPLETED once the flight
+  has departed. A completed trip
+  can't be cancelled or changed.
+end note
+
+note left of CANCELLED
+  Stored with cancelled_at. The seat
+  is free again and the payment is
+  REFUNDED in the same transaction.
+end note
+@enduml

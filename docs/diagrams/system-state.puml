@@ -1,0 +1,70 @@
+@startuml system-state
+!include style.iuml
+' Overall application states: from launch to exit. Screens are SceneRouter views (ui.navigation.ViewId).
+title FlyRes system states
+hide empty description
+
+[*] --> Starting : launch (Launcher → FlyResApp)
+
+state Starting {
+  [*] --> OpeningDatabase
+  OpeningDatabase --> CreatingDatabase : ~~/.flyres/flyres.db missing
+  CreatingDatabase --> Ready : schema.sql + seed.sql\napplied in one transaction
+  OpeningDatabase --> Ready : file exists and is valid
+}
+Starting --> StartupFailed : database can't be opened
+StartupFailed --> [*] : error dialog, exit
+
+Starting --> LoggedOut : show Log in
+
+state LoggedOut {
+  [*] --> LoginScreen
+  LoginScreen --> RegisterScreen : Create account
+  RegisterScreen --> LoginScreen : account created\nor Back to login
+}
+
+LoggedOut --> Authenticating : Log in pressed
+Authenticating --> LoggedOut : rejected\n"Email or password is incorrect."
+
+Authenticating --> LoggedIn : credentials verified\n/ SceneRouter.startSession(user)
+
+state LoggedIn {
+  state "Choose role" as role <<choice>>
+  [*] --> role
+  role --> CustomerSession : [CUSTOMER]
+  role --> AgentSession : [AGENT]
+  role --> AdminSession : [ADMIN]
+
+  state CustomerSession {
+    [*] --> PromotionsCheck
+    PromotionsCheck --> CustomerHome : first login this month:\nshow up to 3 promotions\n(planned, FLY-21)
+    PromotionsCheck --> CustomerHome : already shown this month\nor none scheduled
+    CustomerHome --> Booking : Search flights
+    Booking --> CustomerHome : confirmed or abandoned
+    CustomerHome --> ManagingTrips : My trips
+    ManagingTrips --> CustomerHome
+  }
+
+  state AgentSession {
+    [*] --> AgentHome
+    AgentHome --> ManagingCustomers : Customers
+    ManagingCustomers --> BookingForCustomer : Book a flight\n/ AppSession.startBookingFor
+    BookingForCustomer --> ManagingCustomers : Back to customer or Stop\n/ stopBookingFor
+    BookingForCustomer --> AgentHome : sidebar navigation\n/ stopBookingFor
+    AgentHome --> ViewingSchedule : Flight schedule
+    ViewingSchedule --> AgentHome
+  }
+
+  state AdminSession {
+    [*] --> AdminHome
+    AdminHome --> ViewingFlightSchedule : Flight schedule
+    ViewingFlightSchedule --> AdminHome
+    AdminHome --> ManagingFlights : flights, routes, aircraft,\npromotions (planned, FLY-17–22)
+    ManagingFlights --> AdminHome
+  }
+}
+
+LoggedIn --> LoggedOut : Log out\n/ AppSession.logout
+LoggedOut --> [*] : close window
+LoggedIn --> [*] : close window
+@enduml
