@@ -1,0 +1,236 @@
+@startuml class-design-entities
+!include style.iuml
+title Class diagram 1 of 3: entities (com.flyres.domain)
+' Design view for the design document: attributes and operations without constructors, getters, equals or
+' toString. Derived from class-diagram.puml (the full, feature-maintained map) and the code.
+hide empty members
+skinparam ClassStereotypeFontColor #8A5A00
+
+package "domain.user" {
+  abstract class User <<entity>> {
+    - id : long
+    - email : String
+    - firstName : String
+    - lastName : String
+    - phone : String [0..1]
+    - createdAt : LocalDateTime
+    + {abstract} getRole() : Role
+    + hasRole(role : Role) : boolean
+    + getFullName() : String
+  }
+  class Customer <<entity>>
+  class FlightAgent <<entity>>
+  class Administrator <<entity>>
+  enum Role {
+    CUSTOMER
+    AGENT
+    ADMIN
+  }
+  class UserFactory <<factory>> {
+    + {static} create(role, id, email, firstName,\n lastName, phone, createdAt) : User
+  }
+  class CustomerProfile <<record>> {
+    customer : Customer
+    reservations : List<ReservationSummary>
+    payments : List<PaymentRecord>
+  }
+}
+
+package "domain.flight" {
+  class Flight <<entity>> {
+    - id : long
+    - flightNumber : String
+    - departureTime : LocalDateTime
+    - arrivalTime : LocalDateTime
+    - priceCents : long
+    - status : FlightStatus
+    + isDeparted(clock : Clock) : boolean
+    + duration() : Duration
+    + airline() : Airline
+  }
+  enum FlightStatus {
+    SCHEDULED
+    ARCHIVED
+  }
+  class Route <<entity>> {
+    id : long
+  }
+  class Airport <<entity>> {
+    id : long
+    code : String
+    name : String
+    city : String
+    country : String
+  }
+  class Airline <<entity>> {
+    id : long
+    code : String
+    name : String
+  }
+  class Aircraft <<entity>> {
+    id : long
+    registration : String
+    model : String
+    seatRows : int
+    seatsPerRow : int
+  }
+  class Seat <<entity>> {
+    id : long
+    flightId : long
+    label : String
+  }
+  class SeatAvailability <<record>> {
+    taken : boolean
+  }
+  class FlightSummary <<record>> {
+    availableSeats : int
+  }
+  class FlightDetails <<record>> {
+    seatRows : int
+    seatsPerRow : int
+  }
+  class SearchCriteria <<record>> {
+    originCode : String
+    destinationCode : String
+    date : LocalDate [0..1]
+    airlineCode : String [0..1]
+  }
+  class ScheduleQuery <<record>> {
+    from : LocalDate
+    to : LocalDate
+    airlineCode : String [0..1]
+    originCode : String [0..1]
+  }
+}
+
+package "domain.booking" {
+  class Reservation <<entity>> <<state>> {
+    - id : long
+    - confirmationCode : String
+    - customerId : long
+    - amountCents : long
+    - status : ReservationStatus
+    - createdAt : LocalDateTime
+    - cancelledAt : LocalDateTime [0..1]
+    + {static} pending(customerId, seat, flight, amountCents) : Reservation
+    + confirm(code : String, at : LocalDateTime) : void
+    + changeSeat(newSeat : Seat) : void
+    + cancel(at : LocalDateTime) : void
+    + statusAt(clock : Clock) : ReservationStatus
+    + summaryAt(clock : Clock) : ReservationSummary
+  }
+  enum ReservationStatus {
+    PENDING
+    CONFIRMED
+    CANCELLED
+    COMPLETED
+  }
+  class Payment <<entity>> <<state>> {
+    - id : long
+    - reservationId : long
+    - cardholderName : String
+    - cardLast4 : String
+    - amountCents : long
+    - status : PaymentStatus
+    - paidAt : LocalDateTime
+    - refundedAt : LocalDateTime [0..1]
+    + {static} initiate(holder, last4, amountCents) : Payment
+    + authorize() : void
+    + complete(at : LocalDateTime) : void
+    + fail() : void
+    + refund(at : LocalDateTime) : void
+  }
+  enum PaymentStatus {
+    INITIATED
+    AUTHORIZED
+    COMPLETED
+    FAILED
+    REFUNDED
+  }
+  class ReservationSummary <<record>> {
+    status : ReservationStatus
+  }
+  class ReservationDetails <<record>>
+  class BookingRequest <<record>> {
+    customerId : long
+    flightId : long
+    seatId : long
+    expectedPriceCents : long
+  }
+  class PaymentDetails <<record>> {
+    cardholderName : String
+    cardNumber : String
+    expiry : YearMonth
+    cvv : String
+  }
+  class BookingConfirmation <<record>>
+  class MyTrips <<record>> {
+    upcoming : List<ReservationSummary>
+    past : List<ReservationSummary>
+    cancelled : List<ReservationSummary>
+  }
+  class PaymentRecord <<record>> {
+    confirmationCode : String
+    flightNumber : String
+    amountCents : long
+    cardholderName : String
+    cardLast4 : String
+    status : PaymentStatus
+  }
+  class PassengerEntry <<record>> {
+    seatLabel : String
+    customerName : String
+    email : String
+    confirmationCode : String
+  }
+}
+
+' ---------- Inheritance (User hierarchy) ----------
+User <|-- Customer
+User <|-- FlightAgent
+User <|-- Administrator
+User --> "1" Role
+UserFactory ..> User : creates
+
+' ---------- Flight network ----------
+Flight "*" --> "1" Route
+Flight "*" --> "1" Aircraft
+Flight --> "1" FlightStatus
+Flight "1" *-- "1..*" Seat : seats\n(rows × seatsPerRow)
+Route "*" --> "1" Airport : origin
+Route "*" --> "1" Airport : destination
+Aircraft "*" --> "1" Airline
+SeatAvailability --> "1" Seat
+FlightSummary --> "1" Flight
+FlightDetails --> "1" Flight
+FlightDetails o-- "*" SeatAvailability
+
+' ---------- Bookings ----------
+Customer "1" -- "0..*" Reservation : books >
+Reservation "0..*" --> "1" Flight
+Reservation "0..1" --> "1" Seat : holds\n(one CONFIRMED per seat)
+Reservation --> "1" ReservationStatus
+Reservation "1" -- "0..1" Payment : paid by >
+Payment --> "1" PaymentStatus
+ReservationSummary --> "1" Reservation
+ReservationDetails --> "1" ReservationSummary
+ReservationDetails --> "0..1" Payment
+BookingConfirmation --> "1" Reservation
+BookingConfirmation --> "1" Payment
+BookingRequest --> "1" PaymentDetails
+MyTrips o-- "*" ReservationSummary
+CustomerProfile --> "1" Customer
+CustomerProfile o-- "*" ReservationSummary
+CustomerProfile o-- "*" PaymentRecord
+
+note bottom of Reservation
+  State pattern: every status change is a method;
+  an illegal one throws IllegalStateException.
+  COMPLETED is derived by statusAt(clock), never stored.
+end note
+note bottom of Payment
+  State pattern: INITIATED → AUTHORIZED → COMPLETED
+  → REFUNDED, or → FAILED. Only the last 4 card digits
+  are kept; the full number and CVV never are.
+end note
+@enduml

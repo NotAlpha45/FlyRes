@@ -1,0 +1,77 @@
+@startuml activity-login
+!include style.iuml
+title Activity 1: Log in (with registration as the alternative path)
+
+|User|
+start
+:Launch FlyRes;
+|FlyRes|
+if (Database file exists?) then (no)
+  :Create schema and load demo seed data
+  (DatabaseManager, one transaction);
+else (yes)
+endif
+:Show the Log in screen
+(LoginView);
+
+|User|
+repeat
+  if (Has an account?) then (no)
+    :Choose "Create account";
+    |FlyRes|
+    :Show registration form
+    (RegisterView);
+    |User|
+    repeat
+      :Enter name, email, optional phone,
+      password and confirmation;
+      |FlyRes|
+      :AuthenticationController.registerCustomer;
+    repeat while (Fields invalid or email already used?) is (yes: show errors under each field)
+    ->no;
+    :Hash password (PBKDF2 + salt),
+    save CUSTOMER account;
+    :Return to Log in with the email filled in;
+    |User|
+  else (yes)
+  endif
+  :Enter email and password;
+  |FlyRes|
+  :AuthenticationController.login;
+  if (Email or password blank?) then (yes)
+    :Show "Enter your email" or
+    "Enter your password" inline;
+  else (no)
+    :Look up account by email (case-insensitive)
+    and verify the PBKDF2 hash;
+  endif
+repeat while (Credentials rejected?) is (yes: "Email or password is incorrect.")
+->no;
+
+:SceneRouter.startSession:
+build the sidebar for the user's role;
+if (Role?) then (CUSTOMER)
+  :Sidebar: Home, Search flights, My trips;
+elseif () then (AGENT)
+  :Sidebar: Home, Search flights,
+  Customers, Flight schedule;
+else (ADMIN)
+  :Sidebar: Home, Flight schedule
+  (flight management to come);
+endif
+:Show Home;
+|User|
+:Work in the app;
+:Log out;
+|FlyRes|
+:Clear the session (and any
+"booking for" customer);
+:Show Log in;
+stop
+
+note right
+  The failure message is identical for an unknown
+  email and a wrong password, and both paths take
+  the same time (a decoy hash is checked).
+end note
+@enduml

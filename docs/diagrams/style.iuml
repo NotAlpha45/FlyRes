@@ -1,0 +1,31 @@
+' Shared look for every FlyRes diagram: !include style.iuml after @startuml.
+' Not rendered on its own (renderDiagrams only renders *.puml).
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam ArrowColor #444444
+skinparam BorderColor #444444
+skinparam NoteBackgroundColor #FFF8DC
+skinparam NoteBorderColor #B8A16A
+skinparam ActivityBackgroundColor #F4F7FB
+skinparam ActivityBorderColor #4A6FA5
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #4A6FA5
+skinparam PartitionBorderColor #8899AA
+skinparam SwimlaneBorderColor #8899AA
+skinparam SwimlaneTitleFontStyle bold
+skinparam StateBackgroundColor #F4F7FB
+skinparam StateBorderColor #4A6FA5
+skinparam SequenceParticipantBackgroundColor #F4F7FB
+skinparam SequenceParticipantBorderColor #4A6FA5
+skinparam SequenceLifeLineBorderColor #8899AA
+skinparam SequenceGroupBorderColor #8899AA
+skinparam ActorBorderColor #4A6FA5
+skinparam ActorBackgroundColor #F4F7FB
+skinparam UsecaseBackgroundColor #F4F7FB
+skinparam UsecaseBorderColor #4A6FA5
+skinparam PackageBorderColor #4A6FA5
+skinparam ClassBackgroundColor #F4F7FB
+skinparam ClassBorderColor #4A6FA5
+skinparam ClassAttributeIconSize 0

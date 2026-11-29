@@ -1,0 +1,60 @@
+@startuml sequence-search-flights
+!include style.iuml
+title Sequence 1: Search flights (FlightSearchController)
+autonumber
+hide footbox
+
+actor "Customer\nor Agent" as U
+boundary "FlightSearchViewController" as V <<boundary>>
+participant "AppSession" as S
+control "FlightSearchController" as C <<control>>
+participant "<<interface>>\nAirportRepository" as AP
+participant "<<interface>>\nAirlineRepository" as AL
+participant "<<interface>>\nFlightRepository" as FR
+entity "Flight" as F <<entity>>
+
+U -> V : choose origin, destination,\noptional date and airline; Search
+activate V
+V -> S : requireUser()
+S --> V : user
+V -> C : searchFlights(user, criteria : SearchCriteria)
+activate C
+C -> C : Access.require(user, CUSTOMER, AGENT)
+C -> AP : findByCode(origin)
+AP --> C : Optional<Airport>
+C -> AP : findByCode(destination)
+AP --> C : Optional<Airport>
+opt airline chosen
+  C -> AL : findByCode(airline)
+  AL --> C : Optional<Airline>
+end
+
+alt any field invalid (unknown or missing airport, same airports, past date, unknown airline)
+  C --> V : throw ValidationException(field errors)
+  V -> V : FormValidator.showError(field, message)\nfor each field
+  V --> U : errors under the fields
+else criteria valid
+  C -> FR : search(origin, destination, from, toExclusive, airline)
+  activate FR
+  note right of FR
+    SqliteFlightRepository: one SELECT
+    over flights, routes, airports,
+    airlines, seats; status SCHEDULED,
+    ordered by departure.
+  end note
+  FR --> C : List<FlightSummary>
+  deactivate FR
+  loop each FlightSummary
+    C -> F : isDeparted(clock)
+    F --> C : boolean
+  end
+  C --> V : upcoming flights
+  deactivate C
+  alt no flights
+    V --> U : empty state "No flights found for YYC → YVR"
+  else flights found
+    V --> U : FlightTable: flight, airline, times,\nduration, price, seats left
+  end
+end
+deactivate V
+@enduml

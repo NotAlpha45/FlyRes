@@ -1,0 +1,77 @@
+@startuml activity-browse-flight
+!include style.iuml
+title Activity 2: Browse for and select a flight
+
+|Customer or Agent|
+start
+:Open "Search flights";
+|FlyRes|
+:Load airports and airlines
+(FlightSearchController.listAirports / listAirlines);
+
+|Customer or Agent|
+repeat
+  :Choose origin, destination,
+  optional date, optional airline;
+  :Search;
+  |FlyRes|
+  :FlightSearchController.searchFlights;
+  if (Criteria valid?) then (no)
+    :Show each error under its field:
+    missing origin or destination,
+    same origin and destination,
+    date in the past, unknown airline;
+    |Customer or Agent|
+  else (yes)
+    |FlyRes|
+    :Find SCHEDULED flights on the route
+    (and date / airline), drop departed ones,
+    sort by departure;
+    if (Any flights?) then (no)
+      :Show empty state
+      "No flights found for YYC → YVR …";
+      |Customer or Agent|
+    else (yes)
+      :List flights: number, airline, times,
+      duration, price, seats left;
+      |Customer or Agent|
+    endif
+  endif
+repeat while (Flight chosen?) is (no: change the search)
+->yes;
+
+:Select a flight;
+|FlyRes|
+:FlightSearchController.getFlightDetails;
+if (Still scheduled and not departed?) then (no)
+  :Toast "This flight is no longer available."
+  and return to the search with the same criteria;
+  stop
+else (yes)
+  :Show flight details and the seat map
+  (taken seats disabled);
+endif
+
+if (Sold out?) then (yes)
+  :Show "Sold out", seat map read-only;
+  |Customer or Agent|
+  :Go back and choose another flight;
+  stop
+else (no)
+  |Customer or Agent|
+  :Pick a free seat;
+  |FlyRes|
+  :Show "Seat 12A · $329.00";
+  if (Customer, or agent booking for a customer?) then (yes)
+    :Enable Continue;
+    |Customer or Agent|
+    :Continue to payment
+    (Activity 3: Book a flight);
+    stop
+  else (no: agent outside the booking flow)
+    :Continue disabled; tooltip points to
+    the customer's profile → Book a flight;
+    stop
+  endif
+endif
+@enduml

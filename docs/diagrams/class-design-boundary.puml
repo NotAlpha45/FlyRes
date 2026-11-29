@@ -1,0 +1,69 @@
+@startuml class-design-boundary
+!include style.iuml
+title Class diagram 3 of 3: boundaries (com.flyres.ui.view.*) and the controls they call
+' Design view: each <<boundary>> reads input, calls one control method, shows the result or the error.
+' JavaFX types are left out. Labels name the control method called.
+hide empty members
+left to right direction
+skinparam ClassStereotypeFontColor #8A5A00
+
+package "ui" {
+  class AppSession {
+    + login(user) : void
+    + logout() : void
+    + requireUser() : User
+    + startBookingFor(customer : Customer) : void
+    + stopBookingFor() : void
+    + bookingFor() : Optional<Customer>
+  }
+  class SceneRouter {
+    + goTo(view : ViewId) : C
+    + startSession(user : User) : void
+    + logout() : void
+  }
+}
+
+package "ui.view.*" {
+  class LoginViewController <<boundary>>
+  class RegisterViewController <<boundary>>
+  class FlightSearchViewController <<boundary>>
+  class FlightDetailsViewController <<boundary>>
+  class PaymentViewController <<boundary>>
+  class BookingConfirmationViewController <<boundary>>
+  class MyTripsViewController <<boundary>>
+  class TripDetailsViewController <<boundary>>
+  class ChangeSeatViewController <<boundary>>
+  class CustomerListViewController <<boundary>>
+  class CustomerProfileViewController <<boundary>>
+  class CustomerFormViewController <<boundary>>
+  class ScheduleViewController <<boundary>>
+}
+
+package "control" {
+  class AuthenticationController <<control>>
+  class FlightSearchController <<control>>
+  class BookingController <<control>>
+  class CustomerManagementController <<control>>
+}
+
+LoginViewController ..> AuthenticationController : login
+RegisterViewController ..> AuthenticationController : registerCustomer
+FlightSearchViewController ..> FlightSearchController : searchFlights
+FlightDetailsViewController ..> FlightSearchController : getFlightDetails
+PaymentViewController ..> BookingController : book
+MyTripsViewController ..> BookingController : listMyReservations
+TripDetailsViewController ..> BookingController : getReservation,\ncancelReservation
+ChangeSeatViewController ..> BookingController : changeSeat
+ChangeSeatViewController ..> FlightSearchController : getFlightDetails
+CustomerListViewController ..> CustomerManagementController : searchCustomers
+CustomerProfileViewController ..> CustomerManagementController : getCustomerProfile
+CustomerProfileViewController ..> BookingController : getReservation,\ncancelReservation
+CustomerFormViewController ..> CustomerManagementController : createCustomer,\nupdateCustomer
+ScheduleViewController ..> FlightSearchController : getSchedule
+ScheduleViewController ..> BookingController : listPassengers
+
+LoginViewController ..> SceneRouter : startSession
+CustomerProfileViewController ..> AppSession : startBookingFor
+PaymentViewController ..> AppSession : bookingFor
+SceneRouter --> "1" AppSession
+@enduml

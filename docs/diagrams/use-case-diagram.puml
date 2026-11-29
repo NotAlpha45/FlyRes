@@ -1,0 +1,95 @@
+@startuml use-case-diagram
+!include style.iuml
+' Smetana honours "left to right direction"; ELK (the default) spreads this diagram into one wide row.
+!pragma layout smetana
+title FlyRes use cases (spec §3.1–3.7)
+left to right direction
+
+actor "Customer" as Customer
+actor "Flight agent" as Agent
+actor "System administrator" as Admin
+actor "User" as User
+User <|-- Customer
+User <|-- Agent
+User <|-- Admin
+
+rectangle "FlyRes" {
+  rectangle "Flights and booking (§3.2, §3.4)" {
+    usecase "Search flights\n(origin, destination,\ndate, airline)" as UC_Search
+    usecase "View flight details\nand seat map" as UC_Details
+    usecase "Book a flight" as UC_Book
+    usecase "Select a seat" as UC_Seat
+    usecase "Make a payment" as UC_Pay
+    usecase "Record payment" as UC_Record
+    usecase "View booking history\n(My trips)" as UC_History
+    usecase "Cancel a reservation" as UC_Cancel
+    usecase "Refund payment" as UC_Refund
+    usecase "Modify a reservation\n(change seat)" as UC_Modify
+  }
+
+  rectangle "Account (§3.1, §3.7)" {
+    usecase "Log in" as UC_Login
+    usecase "Log out" as UC_Logout
+    usecase "Register an account" as UC_Register
+    usecase "Receive monthly\npromotions" as UC_ReceivePromo
+  }
+
+  rectangle "Customer service (§3.3)" {
+    usecase "Manage booking\nfor a customer" as UC_ForCustomer
+    usecase "Create customer profile" as UC_CreateCustomer
+    usecase "View customer details\nand payment records" as UC_ViewCustomer
+    usecase "Edit customer details" as UC_EditCustomer
+    usecase "View flight schedules" as UC_Schedule
+    usecase "View passenger list" as UC_Passengers
+  }
+
+  rectangle "Administration (§3.5, §3.6)" {
+    usecase "Add flight" as UC_AddFlight
+    usecase "Update flight details" as UC_UpdateFlight
+    usecase "Remove outdated flight" as UC_RemoveFlight
+    usecase "Manage routes" as UC_Routes
+    usecase "Manage aircraft" as UC_Aircraft
+    usecase "Manage promotions" as UC_Promotions
+  }
+}
+
+User --> UC_Login
+User --> UC_Logout
+Customer --> UC_Register
+
+Customer --> UC_Search
+Customer --> UC_Details
+Customer --> UC_Book
+Customer --> UC_History
+Customer --> UC_Cancel
+Customer --> UC_Modify
+
+Agent --> UC_Search
+Agent --> UC_Details
+Agent --> UC_ForCustomer
+Agent --> UC_CreateCustomer
+Agent --> UC_ViewCustomer
+Agent --> UC_EditCustomer
+Agent --> UC_Schedule
+
+Admin --> UC_Schedule
+Admin --> UC_AddFlight
+Admin --> UC_UpdateFlight
+Admin --> UC_RemoveFlight
+Admin --> UC_Routes
+Admin --> UC_Aircraft
+Admin --> UC_Promotions
+
+UC_Book ..> UC_Seat : <<include>>
+UC_Book ..> UC_Pay : <<include>>
+UC_Pay ..> UC_Record : <<include>>
+UC_Cancel ..> UC_Refund : <<include>>
+UC_RemoveFlight ..> UC_Refund : <<include>>
+UC_Details ..> UC_Search : <<extend>>
+UC_ForCustomer ..> UC_Book : <<include>>
+UC_ForCustomer ..> UC_Cancel : <<include>>
+UC_ForCustomer ..> UC_Modify : <<include>>
+UC_Passengers ..> UC_Schedule : <<extend>>
+UC_ReceivePromo ..> UC_Login : <<extend>>\n[customer's first\nlogin of the month]
+
+@enduml

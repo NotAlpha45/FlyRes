@@ -1,0 +1,76 @@
+@startuml activity-book-flight
+!include style.iuml
+title Activity 3: Book a flight
+
+|Customer or Agent|
+start
+:Seat chosen on the flight details screen
+(end of Activity 2);
+|FlyRes|
+:Show payment screen: flight, route,
+departure, seat, total;
+:Prefill cardholder with the traveller's name;
+
+|Customer or Agent|
+repeat
+  :Enter card details;
+  :Pay $329.00;
+  |FlyRes|
+  :BookingController.book
+  (role check: customer for self,
+  agent for any customer);
+  partition "One database transaction (TransactionRunner)" {
+    if (Flight still SCHEDULED and not departed?) then (no)
+      :Roll back;
+      :Toast "This flight is no longer available.",
+      return to search;
+      stop
+    endif
+    if (Seat on this flight and still free?) then (no)
+      :Roll back;
+      :Toast "Seat 12A was just taken",
+      return to the seat map;
+      stop
+    endif
+    if (Traveller already has a seat on this flight?) then (yes)
+      :Roll back;
+      :Toast "You already have a seat on this flight.";
+      stop
+    endif
+    if (Price still as shown?) then (no)
+      :Roll back;
+      :Toast "The fare changed to $… Review and try again.";
+      stop
+    endif
+    :Make the payment
+    (Activity 4: Make a payment);
+    if (Payment completed?) then (no: invalid card or declined)
+      :Roll back: nothing is saved;
+    else (yes)
+      :Reservation PENDING → CONFIRMED with a
+      unique 6-character confirmation code
+      and the amount paid;
+      :Insert reservation, record payment
+      (cardholder, last 4 digits, amount);
+      :Commit;
+    endif
+  }
+repeat while (Payment completed?) is (no: errors under the card fields, or "card declined" toast and CVV cleared)
+->yes;
+
+:Show confirmation: booking reference,
+flight, seat, amount, card ending, time;
+|Customer or Agent|
+if (Agent booking for a customer?) then (yes)
+  :Back to customer: profile shows the new trip;
+else (no)
+  :View my trips: the trip is under Upcoming;
+endif
+stop
+
+note right
+  The partial unique index on reservations(seat_id)
+  WHERE status = 'CONFIRMED' still prevents a double
+  booking if two bookings race for the same seat.
+end note
+@enduml
