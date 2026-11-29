@@ -1,0 +1,58 @@
+@startuml sequence-cancel-reservation
+!include style.iuml
+title Sequence 3: Cancel a reservation with a full refund (BookingController)
+autonumber
+hide footbox
+
+actor "Customer\nor Agent" as U
+boundary "TripDetailsViewController\n(or CustomerProfileViewController)" as V <<boundary>>
+participant "ConfirmDialog" as D
+control "BookingController" as B <<control>>
+participant "TransactionRunner" as T
+participant "<<interface>>\nReservationRepository" as RR
+entity "Reservation" as R <<entity>>
+control "PaymentController" as P <<control>>
+participant "<<interface>>\nPaymentRepository" as PR
+entity "Payment" as PAY <<entity>>
+
+U -> V : Cancel trip
+activate V
+V -> D : show("Cancel this trip?", "… $329.00 will be\nrefunded in full to the card ending 4242.")
+D --> V : confirmed
+V -> B : cancelReservation(user, reservationId)
+activate B
+B -> B : Access.require(CUSTOMER, AGENT)
+B -> T : inTransaction(...)
+activate T
+T -> RR : findById(reservationId)
+RR --> T : Reservation
+T -> B : requireCanActFor(user, reservation.customerId)
+T -> R : statusAt(clock)
+R --> T : CONFIRMED
+alt CANCELLED or COMPLETED (departed)
+  T --> B : throw BookingException\n("already cancelled" / "already departed")
+  B --> V : BookingException
+  V --> U : toast; screen reloads the trip as it is now
+else upcoming
+  T -> R : cancel(now)
+  note right of R : CONFIRMED → CANCELLED
+  T -> RR : markCancelled(reservationId, now)
+  note right of RR : the seat is free again\n(the unique index covers CONFIRMED only)
+  T -> P : refund(reservationId)
+  activate P
+  P -> PR : findByReservationId(reservationId)
+  PR --> P : Payment (COMPLETED)
+  P -> PAY : refund(now)
+  note right of PAY : COMPLETED → REFUNDED\n(the stored amount paid, never the current price)
+  P -> PR : markRefunded(reservationId, now)
+  P --> T : Payment
+  deactivate P
+  T --> B : ReservationDetails(summary, refunded payment)
+  deactivate T
+  note over T : commit (a refund failure rolls back the cancellation)
+  B --> V : ReservationDetails
+  deactivate B
+  V --> U : "Trip cancelled. $329.00 refunded."\nstatus badge Cancelled
+end
+deactivate V
+@enduml

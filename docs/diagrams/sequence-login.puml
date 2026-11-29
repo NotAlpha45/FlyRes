@@ -1,0 +1,63 @@
+@startuml sequence-login
+!include style.iuml
+title Sequence 4: Log in (AuthenticationController)
+autonumber
+hide footbox
+
+actor "User" as U
+boundary "LoginViewController" as V <<boundary>>
+control "AuthenticationController" as A <<control>>
+participant "<<interface>>\nUserRepository" as UR
+participant "UserFactory\n<<factory>>" as UF
+participant "PasswordHasher" as H
+participant "SceneRouter" as SR
+participant "AppSession" as S
+
+U -> V : enter email and password; Log in
+activate V
+V -> A : login(email, password)
+activate A
+alt email or password blank
+  A --> V : throw ValidationException(email / password)
+  V --> U : "Enter your email" / "Enter your password"
+else both given
+  A -> UR : findCredentialsByEmail(normalizeEmail(email))
+  activate UR
+  UR -> UF : create(role, id, email, names, phone, createdAt)
+  note right of UF : Customer, FlightAgent or\nAdministrator from the role column
+  UF --> UR : User
+  UR --> A : Optional<UserCredentials(user, PasswordHash)>
+  deactivate UR
+  alt no such email
+    A -> H : verify(password, decoyHash)
+    note right of H : same work as a real check,\nso timing reveals nothing
+    A --> V : throw ValidationException(LOGIN_FAILED)
+    V --> U : "Email or password is incorrect."
+  else account found
+    A -> H : verify(password, stored hash + salt)
+    H --> A : PBKDF2 match?
+    alt wrong password
+      A --> V : throw ValidationException(LOGIN_FAILED)
+      V --> U : "Email or password is incorrect."
+    else match
+      A --> V : User
+      deactivate A
+      V -> SR : startSession(user)
+      activate SR
+      SR -> S : login(user)
+      SR -> SR : shell.setNavigation(\nViewId.sidebarItems(role))
+      SR -> SR : goTo(HOME)
+      SR --> U : Home with the role's sidebar
+      deactivate SR
+    end
+  end
+end
+deactivate V
+
+note over V, A
+  Planned (FLY-21): for a CUSTOMER, Home calls
+  PromotionController.getPromotionsForLogin,
+  which picks up to 3 of the month's promotions
+  once per month (RandomPromotionSelector).
+end note
+@enduml

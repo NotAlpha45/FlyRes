@@ -1,0 +1,81 @@
+@startuml sequence-book-flight
+!include style.iuml
+title Sequence 2: Book a flight with payment (BookingController, PaymentController)
+autonumber
+hide footbox
+
+actor "Customer\nor Agent" as U
+boundary "PaymentViewController" as V <<boundary>>
+control "BookingController" as B <<control>>
+participant "TransactionRunner" as T
+participant "<<interface>>\nFlightRepository" as FR
+participant "<<interface>>\nSeatRepository" as SR
+participant "<<interface>>\nReservationRepository" as RR
+control "PaymentController" as P <<control>>
+participant "CardPayment\n<<strategy>>" as CP
+entity "Payment" as PAY <<entity>>
+entity "Reservation" as R <<entity>>
+participant "<<interface>>\nPaymentRepository" as PR
+
+U -> V : enter card details; Pay
+activate V
+V -> B : book(user, BookingRequest(customerId, flightId,\nseatId, expectedPriceCents, PaymentDetails))
+activate B
+B -> B : Access.require(CUSTOMER, AGENT)\nrequireCanActFor(user, customerId)
+B -> T : inTransaction(bookInTransaction)
+activate T
+
+T -> FR : findById(flightId)
+FR --> T : Flight
+T -> SR : findById(seatId), findByFlight(flightId)
+SR --> T : Seat, List<SeatAvailability>
+T -> RR : hasConfirmedOnFlight(customerId, flightId)
+RR --> T : false
+note over T : flight available, seat on flight and free,\nno seat yet, price unchanged:\notherwise throw BookingException (rollback)
+
+T -> P : processPayment(user, PaymentDetails, priceCents)
+activate P
+P -> CP ** : new CardPayment(details)
+P -> CP : validate(clock)
+CP --> P : ValidationErrors (none)
+P -> PAY ** : Payment.initiate(holder, last4, amount)
+note right of PAY : INITIATED
+P -> CP : authorize(amount)
+alt card number ends in 0002
+  CP --> P : false
+  P -> PAY : fail()
+  note right of PAY : FAILED
+  P --> T : throw BookingException("Your card was declined. …")
+  T --> B : rollback, rethrow
+  B --> V : BookingException
+  V --> U : toast, CVV cleared
+else approved
+  CP --> P : true
+  P -> PAY : authorize()
+  P -> PAY : complete(now)
+  note right of PAY : AUTHORIZED → COMPLETED
+  P --> T : Payment (unsaved)
+  deactivate P
+
+  T -> R ** : Reservation.pending(customerId, seat, flight, price)
+  T -> RR : ConfirmationCodeGenerator.next(reservations)\n(existsByCode until a free code)
+  RR --> T : "MK7Q2D"
+  T -> R : confirm(code, now)
+  note right of R : PENDING → CONFIRMED
+  T -> RR : insert(reservation)
+  RR --> T : Reservation (with id)
+  T -> P : recordPayment(reservationId, payment)
+  P -> PR : insert(reservationId, payment)
+  note right of PR : stores cardholder, last 4 digits,\namount, status, paid_at only
+  PR --> P : Payment (with id)
+  P --> T : Payment
+  T --> B : BookingConfirmation(reservation, payment)
+  deactivate T
+  note over T : commit
+  B --> V : BookingConfirmation
+  deactivate B
+  V -> V : router.goTo(BOOKING_CONFIRMATION)\n.showReservation(reservation, last4)
+  V --> U : booking reference, seat, amount, card ending
+end
+deactivate V
+@enduml
