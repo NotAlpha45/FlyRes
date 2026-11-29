@@ -13,6 +13,7 @@ import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqlitePaymentRepository;
 import com.flyres.data.sqlite.SqliteReservationRepository;
 import com.flyres.data.sqlite.SqliteSeatRepository;
+import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.domain.booking.BookingConfirmation;
 import com.flyres.domain.booking.BookingRequest;
 import com.flyres.domain.booking.MyTrips;
@@ -45,11 +46,15 @@ class BookingControllerTest {
     private static final User CUSTOMER = user(Role.CUSTOMER, 1);
     private static final User OTHER_CUSTOMER = user(Role.CUSTOMER, 2);
     private static final User ADMIN = user(Role.ADMIN, 3);
+    /** Inserted by setUp, with a second customer, so an agent can act on their behalf (FLY-15). */
+    private static final User AGENT = user(Role.AGENT, 10);
+    private static final long SECOND_CUSTOMER_ID = 11;
 
     private DatabaseManager database;
     private SqliteSeatRepository seats;
     private SqlitePaymentRepository paymentRepository;
     private ReservationRepository reservations;
+    private SqliteUserRepository users;
     private BookingController booking;
 
     private static User user(Role role, long id) {
@@ -61,12 +66,20 @@ class BookingControllerTest {
     void setUp() throws SQLException {
         database = DatabaseManager.forTesting();
         FlightFixture.insert(database.getConnection());
+        try (var statement = database.getConnection().createStatement()) {
+            statement.execute("""
+                    INSERT INTO users (id, role, email, password_hash, password_salt, first_name, last_name, created_at)
+                    VALUES (10, 'AGENT', 'agent@example.com', 'hash', 'salt', 'Test', 'Agent', '2030-01-01T00:00:00'),
+                           (11, 'CUSTOMER', 'second@example.com', 'hash', 'salt', 'Second', 'Customer',
+                            '2030-01-01T00:00:00')""");
+        }
+        users = new SqliteUserRepository(database);
         SqliteFlightRepository flights = new SqliteFlightRepository(database);
         seats = new SqliteSeatRepository(database);
         paymentRepository = new SqlitePaymentRepository(database);
         reservations = new SqliteReservationRepository(database, flights);
         PaymentController payments = new PaymentController(paymentRepository, FlightFixture.NOW);
-        booking = new BookingController(reservations, seats, flights, payments, new TransactionRunner(database),
+        booking = new BookingController(reservations, seats, flights, users, payments, new TransactionRunner(database),
                 FlightFixture.NOW, new Random(12));
     }
 
@@ -158,7 +171,7 @@ class BookingControllerTest {
             }
         };
         BookingController failingBooking = new BookingController(reservations, seats,
-                new SqliteFlightRepository(database), new PaymentController(failingPayments, FlightFixture.NOW),
+                new SqliteFlightRepository(database), users, new PaymentController(failingPayments, FlightFixture.NOW),
                 new TransactionRunner(database), FlightFixture.NOW, new Random(12));
         Seat seat = freeSeat(FlightFixture.WS200);
 
@@ -400,7 +413,7 @@ class BookingControllerTest {
             }
         };
         BookingController failing = new BookingController(reservations, seats, new SqliteFlightRepository(database),
-                new PaymentController(failingRefunds, FlightFixture.NOW), new TransactionRunner(database),
+                users, new PaymentController(failingRefunds, FlightFixture.NOW), new TransactionRunner(database),
                 FlightFixture.NOW, new Random(12));
 
         assertThrows(IllegalStateException.class, () -> failing.cancelReservation(CUSTOMER, saved.getId()));
@@ -627,6 +640,140 @@ class BookingControllerTest {
                 return false;
             }
         };
+    }
+
+    // ---------- Acting on behalf of a customer (FLY-15) ----------
+
+    @Test
+    void book_asAgentForCustomer_createsReservationForThatCustomer() {
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        BookingConfirmation confirmation = booking.book(AGENT, new BookingRequest(SECOND_CUSTOMER_ID,
+                FlightFixture.WS200, seat.id(), 15900, approvedCard()));
+
+        Reservation stored = reservations.findById(confirmation.reservation().getId()).orElseThrow();
+        assertEquals(SECOND_CUSTOMER_ID, stored.getCustomerId());
+        assertEquals(ReservationStatus.CONFIRMED, stored.getStatus());
+        assertEquals(15900, stored.getAmountCents());
+        assertEquals(PaymentStatus.COMPLETED,
+                paymentRepository.findByReservationId(stored.getId()).orElseThrow().getStatus());
+        assertTrue(reservations.findByCustomer(AGENT.getId()).isEmpty());
+    }
+
+    @Test
+    void book_asAgentForStaffId_throwsNotFoundException() throws SQLException {
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        NotFoundException staff = assertThrows(NotFoundException.class, () -> booking.book(AGENT,
+                new BookingRequest(AGENT.getId(), FlightFixture.WS200, seat.id(), 15900, approvedCard())));
+        NotFoundException unknown = assertThrows(NotFoundException.class, () -> booking.book(AGENT,
+                new BookingRequest(999, FlightFixture.WS200, seat.id(), 15900, approvedCard())));
+
+        assertEquals(CustomerManagementController.CUSTOMER_NOT_FOUND, staff.getMessage());
+        assertEquals(CustomerManagementController.CUSTOMER_NOT_FOUND, unknown.getMessage());
+        assertEquals(0, count("SELECT count(*) FROM payments"));
+    }
+
+    @Test
+    void book_asAgentForCustomerAlreadyOnFlight_throwsBookingException() {
+        Seat seat = freeSeat(FlightFixture.AC104);
+
+        BookingException failure = assertThrows(BookingException.class, () -> booking.book(AGENT,
+                new BookingRequest(CUSTOMER.getId(), FlightFixture.AC104, seat.id(), 18900, approvedCard())));
+
+        assertEquals("This customer already has a seat on this flight.", failure.getMessage());
+    }
+
+    @Test
+    void book_asCustomerForSecondCustomer_throwsAccessDeniedException() {
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        assertThrows(AccessDeniedException.class, () -> booking.book(CUSTOMER,
+                new BookingRequest(SECOND_CUSTOMER_ID, FlightFixture.WS200, seat.id(), 15900, approvedCard())));
+    }
+
+    @Test
+    void getReservation_asAgent_returnsAnyCustomersTripWithPayment() {
+        Reservation saved = book(CUSTOMER, FlightFixture.WS200, freeSeat(FlightFixture.WS200), 15900, approvedCard());
+
+        ReservationDetails details = booking.getReservation(AGENT, saved.getId());
+
+        assertEquals(saved.getConfirmationCode(), details.summary().reservation().getConfirmationCode());
+        assertTrue(details.paymentRecord().isPresent());
+    }
+
+    @Test
+    void cancelReservation_asAgent_cancelsAndRefunds() {
+        Reservation saved = book(CUSTOMER, FlightFixture.WS200, freeSeat(FlightFixture.WS200), 15900, approvedCard());
+
+        ReservationDetails cancelled = booking.cancelReservation(AGENT, saved.getId());
+
+        assertEquals(ReservationStatus.CANCELLED, cancelled.summary().status());
+        assertEquals(PaymentStatus.REFUNDED,
+                paymentRepository.findByReservationId(saved.getId()).orElseThrow().getStatus());
+        assertEquals(15900, paymentRepository.findByReservationId(saved.getId()).orElseThrow().getAmountCents());
+    }
+
+    @Test
+    void cancelReservation_asAgentAlreadyCancelled_throwsBookingException() {
+        Reservation saved = book(CUSTOMER, FlightFixture.WS200, freeSeat(FlightFixture.WS200), 15900, approvedCard());
+        booking.cancelReservation(CUSTOMER, saved.getId());
+
+        BookingException failure = assertThrows(BookingException.class,
+                () -> booking.cancelReservation(AGENT, saved.getId()));
+
+        assertEquals(BookingController.ALREADY_CANCELLED, failure.getMessage());
+    }
+
+    @Test
+    void changeSeat_asAgent_updatesSeat() {
+        Seat original = freeSeat(FlightFixture.WS200);
+        Reservation saved = book(CUSTOMER, FlightFixture.WS200, original, 15900, approvedCard());
+        Seat target = freeSeatOtherThan(FlightFixture.WS200, original);
+
+        ReservationDetails moved = booking.changeSeat(AGENT, saved.getId(), target.id());
+
+        assertEquals(target.label(), moved.summary().reservation().getSeat().label());
+        assertEquals(target.id(), reservations.findById(saved.getId()).orElseThrow().getSeat().id());
+        assertEquals(15900, moved.summary().reservation().getAmountCents());
+    }
+
+    @Test
+    void listReservationsForCustomer_asAgent_returnsCustomersReservations() {
+        book(CUSTOMER, FlightFixture.WS200, freeSeat(FlightFixture.WS200), 15900, approvedCard());
+        booking.book(AGENT, new BookingRequest(SECOND_CUSTOMER_ID, FlightFixture.WS300,
+                freeSeat(FlightFixture.WS300).id(), 32900, approvedCard()));
+
+        List<ReservationSummary> first = booking.listReservationsForCustomer(AGENT, CUSTOMER.getId());
+        List<ReservationSummary> second = booking.listReservationsForCustomer(AGENT, SECOND_CUSTOMER_ID);
+
+        assertEquals(List.of("WS200", "AC104", "AC104"), flightNumbers(first));
+        assertEquals(List.of("WS300"), flightNumbers(second));
+    }
+
+    @Test
+    void listReservationsForCustomer_asCustomerOwnId_returnsOwnReservations() {
+        List<ReservationSummary> own = booking.listReservationsForCustomer(CUSTOMER, CUSTOMER.getId());
+
+        assertEquals(List.of("CONF01", "CANC01").stream().sorted().toList(), own.stream()
+                .map(trip -> trip.reservation().getConfirmationCode()).sorted().toList());
+    }
+
+    @Test
+    void listReservationsForCustomer_asOtherCustomer_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class,
+                () -> booking.listReservationsForCustomer(OTHER_CUSTOMER, CUSTOMER.getId()));
+    }
+
+    @Test
+    void listReservationsForCustomer_asAgentForStaffId_throwsNotFoundException() {
+        assertThrows(NotFoundException.class, () -> booking.listReservationsForCustomer(AGENT, AGENT.getId()));
+    }
+
+    @Test
+    void listReservationsForCustomer_asAdmin_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class,
+                () -> booking.listReservationsForCustomer(ADMIN, CUSTOMER.getId()));
     }
 
     private Seat freeSeat(long flightId) {

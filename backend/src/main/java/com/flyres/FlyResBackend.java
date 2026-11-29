@@ -61,7 +61,7 @@ public final class FlyResBackend implements AutoCloseable {
         PaymentRepository paymentRecords = new SqlitePaymentRepository(database);
         this.payments = new PaymentController(paymentRecords, clock);
         ReservationRepository reservations = new SqliteReservationRepository(database, flights);
-        this.booking = new BookingController(reservations, seats, flights, payments,
+        this.booking = new BookingController(reservations, seats, flights, users, payments,
                 new TransactionRunner(database), clock, new SecureRandom());
         this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
                 new SecureRandom());
@@ -87,7 +87,7 @@ public final class FlyResBackend implements AutoCloseable {
         return payments;
     }
 
-    /** Customer flight booking and payment confirmation. */
+    /** Flight booking, trips, cancellation and seat changes, for customers and for agents on their behalf. */
     public BookingController booking() {
         return booking;
     }
