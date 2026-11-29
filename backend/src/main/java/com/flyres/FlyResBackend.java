@@ -3,6 +3,7 @@ package com.flyres;
 import com.flyres.common.security.PasswordHasher;
 import com.flyres.control.AuthenticationController;
 import com.flyres.control.BookingController;
+import com.flyres.control.CustomerManagementController;
 import com.flyres.control.FlightSearchController;
 import com.flyres.control.PaymentController;
 import com.flyres.data.DatabaseManager;
@@ -17,6 +18,7 @@ import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.repository.AirlineRepository;
 import com.flyres.repository.AirportRepository;
 import com.flyres.repository.FlightRepository;
+import com.flyres.repository.PaymentRepository;
 import com.flyres.repository.ReservationRepository;
 import com.flyres.repository.SeatRepository;
 import com.flyres.repository.UserRepository;
@@ -36,6 +38,7 @@ public final class FlyResBackend implements AutoCloseable {
     private final FlightSearchController flightSearch;
     private final PaymentController payments;
     private final BookingController booking;
+    private final CustomerManagementController customers;
 
     /** Builds the backend on the given database with the system clock. */
     public FlyResBackend(DatabaseManager database) {
@@ -54,10 +57,12 @@ public final class FlyResBackend implements AutoCloseable {
 
         this.authentication = new AuthenticationController(users, new PasswordHasher(), clock);
         this.flightSearch = new FlightSearchController(flights, seats, airports, airlines, clock);
-        this.payments = new PaymentController(new SqlitePaymentRepository(database), clock);
+        PaymentRepository paymentRecords = new SqlitePaymentRepository(database);
+        this.payments = new PaymentController(paymentRecords, clock);
         ReservationRepository reservations = new SqliteReservationRepository(database, flights);
         this.booking = new BookingController(reservations, seats, flights, payments,
                 new TransactionRunner(database), clock, new SecureRandom());
+        this.customers = new CustomerManagementController(users, reservations, paymentRecords, clock);
     }
 
     /** Builds the backend on the shared production database. */
@@ -83,6 +88,11 @@ public final class FlyResBackend implements AutoCloseable {
     /** Customer flight booking and payment confirmation. */
     public BookingController booking() {
         return booking;
+    }
+
+    /** Agent customer management: find customers and view their profiles. */
+    public CustomerManagementController customers() {
+        return customers;
     }
 
     /** Releases the database connection. */
