@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- An agent's form for a customer's details. FLY-13 uses it to create a profile; FLY-14 adds edit mode. -->
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.customers.CustomerFormViewController"
+      styleClass="page">
+
+    <HBox styleClass="button-row">
+        <Button text="← Back to Customers" onAction="#onCancel" styleClass="flat"/>
+    </HBox>
+
+    <VBox styleClass="card,customer-form">
+        <VBox styleClass="auth-header">
+            <Label fx:id="formTitle" text="New customer" styleClass="card-title"/>
+            <Label fx:id="formHint" wrapText="true" styleClass="text-muted"
+                   text="FlyRes generates a temporary password and shows it once after you save. Give it to the customer so they can log in."/>
+        </VBox>
+
+        <HBox styleClass="form-row">
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="First name" styleClass="field-label"/>
+                <TextField fx:id="firstNameField"/>
+                <Label fx:id="firstNameError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Last name" styleClass="field-label"/>
+                <TextField fx:id="lastNameField"/>
+                <Label fx:id="lastNameError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+        </HBox>
+
+        <VBox styleClass="form-field">
+            <Label text="Email" styleClass="field-label"/>
+            <TextField fx:id="emailField" promptText="name@example.com"/>
+            <Label text="The customer logs in with this email." styleClass="field-hint"/>
+            <Label fx:id="emailError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="form-field">
+            <Label text="Phone (optional)" styleClass="field-label"/>
+            <TextField fx:id="phoneField" promptText="403-555-0142"/>
+            <Label fx:id="phoneError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+
+        <HBox styleClass="button-row">
+            <Button fx:id="saveButton" text="Create customer" onAction="#onSave" defaultButton="true"
+                    styleClass="accent"/>
+            <Button text="Cancel" onAction="#onCancel" cancelButton="true"/>
+        </HBox>
+    </VBox>
+</VBox>

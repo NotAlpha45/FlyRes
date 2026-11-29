@@ -25,6 +25,8 @@ public enum ViewId {
     CUSTOMERS("Customers", "customers/CustomerListView.fxml", true, Role.AGENT),
     /** Opened from Customers; not listed in the sidebar. */
     CUSTOMER_PROFILE("Customer profile", "customers/CustomerProfileView.fxml", true),
+    /** Opened from Customers (New customer); not listed in the sidebar. */
+    CUSTOMER_FORM("New customer", "customers/CustomerFormView.fxml", true),
     /** Opened from a search result; not listed in the sidebar. */
     FLIGHT_DETAILS("Flight details", "search/FlightDetailsView.fxml", true),
     /** Opened after choosing a seat; not listed in the sidebar. */

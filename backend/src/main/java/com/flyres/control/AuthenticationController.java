@@ -73,20 +73,8 @@ public final class AuthenticationController {
     /** Creates a customer account from the registration form and returns it. */
     public Customer registerCustomer(RegistrationRequest request) {
         Objects.requireNonNull(request, "request");
-        ValidationErrors errors = new ValidationErrors();
-        checkName(errors, FIRST_NAME, request.firstName(), "first name");
-        checkName(errors, LAST_NAME, request.lastName(), "last name");
-
-        if (Validators.isBlank(request.email())) {
-            errors.add(EMAIL, "Enter your email.");
-        } else if (!Validators.isEmail(request.email())) {
-            errors.add(EMAIL, "Enter a valid email, like name@example.com.");
-        }
-
-        if (!Validators.isBlank(request.phone()) && !Validators.isPhone(request.phone())) {
-            errors.add(PHONE, "Enter a valid phone number, like 403-555-0142.");
-        }
-
+        ValidationErrors errors = CustomerFields.check(
+                request.firstName(), request.lastName(), request.email(), request.phone());
         if (!Validators.isStrongPassword(request.password())) {
             errors.add(PASSWORD, "Use " + Validators.PASSWORD_MIN_LENGTH + " to " + Validators.PASSWORD_MAX_LENGTH
                     + " characters, with at least one letter and one digit.");
@@ -98,7 +86,7 @@ public final class AuthenticationController {
 
         String email = Validators.normalizeEmail(request.email());
         if (users.existsByEmail(email)) {
-            throw new ValidationException(EMAIL, "An account with this email already exists.");
+            throw new ValidationException(EMAIL, CustomerFields.DUPLICATE_EMAIL);
         }
 
         NewUser customer = new NewUser(
@@ -110,14 +98,6 @@ public final class AuthenticationController {
                 hasher.hash(request.password()),
                 LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         return (Customer) users.insert(customer);
-    }
-
-    private static void checkName(ValidationErrors errors, String field, String value, String label) {
-        if (Validators.isBlank(value)) {
-            errors.add(field, "Enter your " + label + ".");
-        } else if (value.strip().length() > Validators.NAME_MAX_LENGTH) {
-            errors.add(field, "Use at most " + Validators.NAME_MAX_LENGTH + " characters.");
-        }
     }
 
     private static ValidationException loginFailed() {

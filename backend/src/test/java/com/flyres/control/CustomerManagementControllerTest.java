@@ -2,12 +2,17 @@ package com.flyres.control;
 
 import static com.flyres.control.CustomerManagementController.CUSTOMER_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flyres.common.exception.AccessDeniedException;
 import com.flyres.common.exception.NotFoundException;
+import com.flyres.common.exception.ValidationException;
 import com.flyres.common.security.PasswordHash;
+import com.flyres.common.security.PasswordHasher;
+import com.flyres.common.validation.Validators;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqlitePaymentRepository;
@@ -22,9 +27,12 @@ import com.flyres.domain.user.CustomerProfile;
 import com.flyres.domain.user.Role;
 import com.flyres.domain.user.User;
 import com.flyres.repository.NewUser;
+import com.flyres.repository.UserCredentials;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +50,8 @@ class CustomerManagementControllerTest {
 
     private DatabaseManager database;
     private SqliteUserRepository users;
+    private final PasswordHasher hasher = new PasswordHasher();
+    private Clock now;
     private CustomerManagementController customers;
     private User agent;
 
@@ -49,10 +59,10 @@ class CustomerManagementControllerTest {
     void setUp() {
         database = DatabaseManager.forTestingWithSeedData();
         users = new SqliteUserRepository(database);
-        Clock now = Clock.fixed(Clock.systemDefaultZone().instant(), Clock.systemDefaultZone().getZone());
+        now = Clock.fixed(Clock.systemDefaultZone().instant(), Clock.systemDefaultZone().getZone());
         customers = new CustomerManagementController(users,
                 new SqliteReservationRepository(database, new SqliteFlightRepository(database)),
-                new SqlitePaymentRepository(database), now);
+                new SqlitePaymentRepository(database), hasher, now, new Random(42));
         agent = user(AGENT_ID);
     }
 
@@ -170,6 +180,137 @@ class CustomerManagementControllerTest {
     @Test
     void getCustomerProfile_asCustomer_throwsAccessDeniedException() {
         assertThrows(AccessDeniedException.class, () -> customers.getCustomerProfile(user(MAYA_ID), MAYA_ID));
+    }
+
+    // ---------- createCustomer ----------
+
+    private static NewCustomerRequest sam() {
+        return new NewCustomerRequest("Sam", "Rivera", "sam@example.com", "403-555-0199");
+    }
+
+    @Test
+    void createCustomer_validRequest_createsCustomerWithWorkingTemporaryPassword() {
+        CreatedCustomer created = customers.createCustomer(agent, sam());
+
+        assertEquals(Role.CUSTOMER, created.customer().getRole());
+        assertEquals("Sam Rivera", created.customer().getFullName());
+        assertEquals(12, created.temporaryPassword().length());
+        AuthenticationController authentication = new AuthenticationController(users, hasher, now);
+        User loggedIn = authentication.login("sam@example.com", created.temporaryPassword());
+        assertEquals(created.customer().getId(), loggedIn.getId());
+        assertEquals(Role.CUSTOMER, loggedIn.getRole());
+    }
+
+    @Test
+    void createCustomer_validRequest_storesOnlyASaltedHash() {
+        CreatedCustomer created = customers.createCustomer(agent, sam());
+
+        PasswordHash stored = users.findCredentialsByEmail("sam@example.com").map(UserCredentials::password)
+                .orElseThrow();
+        assertNotEquals(created.temporaryPassword(), stored.hash());
+        assertFalse(stored.hash().contains(created.temporaryPassword()));
+        assertFalse(stored.salt().isBlank());
+        assertTrue(hasher.verify(created.temporaryPassword(), stored));
+    }
+
+    @Test
+    void createCustomer_untrimmedInput_isTrimmedAndEmailLowerCased() {
+        Customer created = customers.createCustomer(agent,
+                new NewCustomerRequest("  Sam ", " Rivera  ", "  Sam@Example.COM ", "   ")).customer();
+
+        assertEquals("Sam", created.getFirstName());
+        assertEquals("Rivera", created.getLastName());
+        assertEquals("sam@example.com", created.getEmail());
+        assertTrue(created.getPhone().isEmpty());
+    }
+
+    @Test
+    void createCustomer_validRequest_appearsInSearchWithCreationTime() {
+        CreatedCustomer created = customers.createCustomer(agent, sam());
+
+        List<Customer> found = customers.searchCustomers(agent, "rivera");
+        assertEquals(List.of(created.customer().getId()), found.stream().map(User::getId).toList());
+        assertEquals(LocalDateTime.now(now).withNano(0), found.get(0).getCreatedAt());
+    }
+
+    @Test
+    void createCustomer_duplicateEmailDifferentCase_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> customers.createCustomer(agent,
+                new NewCustomerRequest("Maya", "Patel", "Maya@Example.com", null)));
+
+        assertEquals(Set.of(CustomerManagementController.EMAIL), e.getFieldErrors().keySet());
+        assertEquals("An account with this email already exists.",
+                e.getFieldErrors().get(CustomerManagementController.EMAIL));
+    }
+
+    @Test
+    void createCustomer_invalidEmail_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> customers.createCustomer(agent,
+                new NewCustomerRequest("Sam", "Rivera", "sam.example.com", null)));
+
+        assertEquals(Set.of(CustomerManagementController.EMAIL), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void createCustomer_blankFieldsAndBadPhone_reportsEveryFieldAndSavesNothing() {
+        int before = customers.searchCustomers(agent, "").size();
+
+        ValidationException e = assertThrows(ValidationException.class, () -> customers.createCustomer(agent,
+                new NewCustomerRequest(" ", null, "", "abc")));
+
+        assertEquals(Set.of(CustomerManagementController.FIRST_NAME, CustomerManagementController.LAST_NAME,
+                        CustomerManagementController.EMAIL, CustomerManagementController.PHONE),
+                e.getFieldErrors().keySet());
+        assertEquals(before, customers.searchCustomers(agent, "").size());
+    }
+
+    @Test
+    void createCustomer_asCustomer_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> customers.createCustomer(user(MAYA_ID), sam()));
+        assertTrue(users.findCredentialsByEmail("sam@example.com").isEmpty());
+    }
+
+    @Test
+    void createCustomer_asAdmin_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> customers.createCustomer(user(ADMIN_ID), sam()));
+    }
+
+    @Test
+    void createdCustomer_toString_omitsTemporaryPassword() {
+        CreatedCustomer created = customers.createCustomer(agent, sam());
+
+        assertFalse(created.toString().contains(created.temporaryPassword()));
+    }
+
+    // ---------- temporaryPassword ----------
+
+    @Test
+    void temporaryPassword_manySeeds_alwaysMeetsPolicy() {
+        String alphabet = CustomerManagementController.TEMPORARY_PASSWORD_LETTERS
+                + CustomerManagementController.TEMPORARY_PASSWORD_DIGITS;
+        for (long seed = 0; seed < 5_000; seed++) {
+            String password = CustomerManagementController.temporaryPassword(new Random(seed));
+
+            assertEquals(12, password.length(), "seed " + seed);
+            assertTrue(Validators.isStrongPassword(password), "seed " + seed + ": " + password);
+            assertTrue(password.chars().allMatch(c -> alphabet.indexOf(c) >= 0), "seed " + seed + ": " + password);
+        }
+    }
+
+    @Test
+    void temporaryPassword_alphabet_hasNoLookAlikeCharacters() {
+        String alphabet = CustomerManagementController.TEMPORARY_PASSWORD_LETTERS
+                + CustomerManagementController.TEMPORARY_PASSWORD_DIGITS;
+
+        for (char lookAlike : "0O1lI".toCharArray()) {
+            assertEquals(-1, alphabet.indexOf(lookAlike), "contains " + lookAlike);
+        }
+    }
+
+    @Test
+    void temporaryPassword_sameSeed_isDeterministic() {
+        assertEquals(CustomerManagementController.temporaryPassword(new Random(7)),
+                CustomerManagementController.temporaryPassword(new Random(7)));
     }
 
     private User user(long id) {

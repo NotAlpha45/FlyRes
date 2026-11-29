@@ -21,7 +21,7 @@ import javafx.util.Duration;
 /**
  * &lt;&lt;boundary&gt;&gt; The agent's Customers screen: a search box and the matching customers. Each search
  * is one {@code CustomerManagementController.searchCustomers} call, run on Enter or once typing pauses.
- * Open (or a double-click) shows the customer's profile.
+ * Open (or a double-click) shows the customer's profile; New customer opens the customer form.
  */
 public class CustomerListViewController {
 
@@ -85,6 +85,11 @@ public class CustomerListViewController {
     @FXML
     private void onSearch() {
         search();
+    }
+
+    @FXML
+    private void onNewCustomer() {
+        context.router().goTo(ViewId.CUSTOMER_FORM);
     }
 
     private void search() {

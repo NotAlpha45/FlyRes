@@ -55,14 +55,16 @@ public final class FlyResBackend implements AutoCloseable {
         AirportRepository airports = new SqliteAirportRepository(database);
         AirlineRepository airlines = new SqliteAirlineRepository(database);
 
-        this.authentication = new AuthenticationController(users, new PasswordHasher(), clock);
+        PasswordHasher hasher = new PasswordHasher();
+        this.authentication = new AuthenticationController(users, hasher, clock);
         this.flightSearch = new FlightSearchController(flights, seats, airports, airlines, clock);
         PaymentRepository paymentRecords = new SqlitePaymentRepository(database);
         this.payments = new PaymentController(paymentRecords, clock);
         ReservationRepository reservations = new SqliteReservationRepository(database, flights);
         this.booking = new BookingController(reservations, seats, flights, payments,
                 new TransactionRunner(database), clock, new SecureRandom());
-        this.customers = new CustomerManagementController(users, reservations, paymentRecords, clock);
+        this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
+                new SecureRandom());
     }
 
     /** Builds the backend on the shared production database. */
@@ -90,7 +92,7 @@ public final class FlyResBackend implements AutoCloseable {
         return booking;
     }
 
-    /** Agent customer management: find customers and view their profiles. */
+    /** Agent customer management: find, view and create customer profiles. */
     public CustomerManagementController customers() {
         return customers;
     }
