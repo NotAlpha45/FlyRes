@@ -93,7 +93,12 @@ package "com.flyres.control" {
   class FlightManagementController <<control>> {
     + {static} AIRCRAFT_NOT_FOUND : String
     + {static} ROUTE_EXISTS : String
-    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, transactions : TransactionRunner, clock : Clock)
+    + {static} FLIGHT_NOT_FOUND : String
+    + {static} FLIGHT_NOT_EDITABLE : String
+    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, flights : FlightRepository, seats : SeatRepository, transactions : TransactionRunner, clock : Clock)
+    + listFlights(actor : User, from : LocalDate, to : LocalDate, filter : FlightStatusFilter) : List<FlightSummary>
+    + createFlight(actor : User, request : FlightRequest) : Flight
+    + updateFlight(actor : User, flightId : long, update : FlightUpdate) : Flight
     + listRoutes(actor : User) : List<RouteOverview>
     + listAirports(actor : User) : List<Airport>
     + addRoute(actor : User, originCode : String, destinationCode : String, includeReturn : boolean) : List<Route>
@@ -296,6 +301,7 @@ package "com.flyres.domain.flight" {
     - arrivalTime : LocalDateTime
     - priceCents : long
     + isDeparted(clock : Clock) : boolean
+    + isEditable(clock : Clock) : boolean
     + duration() : Duration
     + airline() : Airline
   }
@@ -311,6 +317,27 @@ package "com.flyres.domain.flight" {
   }
   class FlightSummary <<record>> {
     availableSeats : int
+    seatCount : int
+    + bookedSeats() : int
+  }
+  class FlightRequest <<record>> {
+    flightNumber : String
+    routeId : long
+    aircraftId : long
+    departure : LocalDateTime
+    arrival : LocalDateTime
+    priceCents : long
+  }
+  class FlightUpdate <<record>> {
+    departure : LocalDateTime
+    arrival : LocalDateTime
+    priceCents : long
+  }
+  enum FlightStatusFilter {
+    SCHEDULED
+    DEPARTED
+    ARCHIVED
+    ALL
   }
   class ScheduleQuery <<record>> {
     from : LocalDate
@@ -403,11 +430,17 @@ package "com.flyres.repository" {
   interface SeatRepository {
     + findByFlight(flightId : long) : List<SeatAvailability>
     + findById(seatId : long) : Optional<Seat>
+    + insertForFlight(flightId : long, seatRows : int, seatsPerRow : int) : int
   }
   interface FlightRepository {
     + search(originCode : String, destinationCode : String, from : LocalDateTime, toExclusive : LocalDateTime, airlineCode : String) : List<FlightSummary>
     + findById(id : long) : Optional<Flight>
     + findSchedule(fromInclusive : LocalDateTime, toExclusive : LocalDateTime, airlineCode : String, originCode : String) : List<FlightSummary>
+    + findAllForAdmin(fromInclusive : LocalDateTime, toExclusive : LocalDateTime, filter : FlightStatusFilter, now : LocalDateTime) : List<FlightSummary>
+    + existsByNumberAndDeparture(flightNumber : String, departure : LocalDateTime, excludeId : Long) : boolean
+    + findOverlappingFlight(aircraftId : long, departure : LocalDateTime, arrival : LocalDateTime, excludeId : Long) : Optional<Flight>
+    + insert(request : FlightRequest) : Flight
+    + update(id : long, update : FlightUpdate) : void
   }
   class UserCredentials <<record>> {
     user : User
@@ -665,6 +698,15 @@ package "com.flyres.ui.view.admin" {
   class RoutesViewController <<boundary>> {
     + RoutesViewController(context : ViewContext)
   }
+  class ManageFlightsViewController <<boundary>> {
+    + ManageFlightsViewController(context : ViewContext)
+    + restore(from : LocalDate, to : LocalDate, status : FlightStatusFilter) : void
+  }
+  class FlightFormViewController <<boundary>> {
+    + FlightFormViewController(context : ViewContext)
+    + newFlight(from : LocalDate, to : LocalDate, status : FlightStatusFilter) : void
+    + editFlight(summary : FlightSummary, from : LocalDate, to : LocalDate, status : FlightStatusFilter) : void
+  }
 }
 
 package "com.flyres.ui.view.schedule" {
@@ -842,6 +884,24 @@ RoutesViewController --> ViewContext
 RoutesViewController --> FormValidator
 RoutesViewController ..> FlightManagementController : listRoutes, listAirports,\naddRoute
 RoutesViewController ..> Toasts
+' FLY-19: flight management (flights)
+FlightManagementController --> FlightRepository
+FlightManagementController --> SeatRepository
+FlightManagementController ..> FlightRequest
+FlightManagementController ..> FlightUpdate
+FlightManagementController ..> FlightStatusFilter
+FlightManagementController ..> BookingException : throws
+FlightManagementController ..> Flight : creates
+ManageFlightsViewController --> ViewContext
+ManageFlightsViewController --> FlightTable : addLoadColumn
+ManageFlightsViewController --> FormValidator
+ManageFlightsViewController ..> FlightManagementController : listFlights
+ManageFlightsViewController ..> FlightFormViewController : New flight, Edit
+FlightFormViewController --> ViewContext
+FlightFormViewController --> FormValidator
+FlightFormViewController ..> FlightManagementController : listRoutes, listAircraft,\ncreateFlight, updateFlight
+FlightFormViewController ..> ManageFlightsViewController : restore
+FlightFormViewController ..> Toasts
 CustomerManagementController --> UserRepository
 CustomerManagementController --> ReservationRepository
 CustomerManagementController --> PaymentRepository
