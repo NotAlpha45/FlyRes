@@ -99,6 +99,12 @@ public final class SceneRouter {
         goTo(ViewId.HOME);
     }
 
+    /** Shows the logged-in user's current name in the top bar, e.g. after they edit their own profile. */
+    public void refreshUser() {
+        User user = session.requireUser();
+        shell.setUser(user.getFullName(), user.getRole().displayName());
+    }
+
     /** Stop on the "Booking for …" banner: ends the flow and returns to that customer's profile. */
     private void stopBookingFor() {
         Optional<Customer> customer = session.bookingFor();

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Every user: their profile (customers can edit it) and changing their own password. -->
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.account.AccountViewController"
+      styleClass="page">
+
+    <VBox styleClass="card,account-card">
+        <VBox styleClass="auth-header">
+            <Label text="Profile" styleClass="card-title"/>
+            <Label fx:id="profileHint" wrapText="true" styleClass="text-muted"/>
+        </VBox>
+
+        <!-- Customers: editable fields. -->
+        <VBox fx:id="profileForm" styleClass="account-form">
+            <HBox styleClass="form-row">
+                <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                    <Label text="First name" styleClass="field-label"/>
+                    <TextField fx:id="firstNameField"/>
+                    <Label fx:id="firstNameError" styleClass="field-error" wrapText="true"/>
+                </VBox>
+                <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                    <Label text="Last name" styleClass="field-label"/>
+                    <TextField fx:id="lastNameField"/>
+                    <Label fx:id="lastNameError" styleClass="field-error" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <VBox styleClass="form-field">
+                <Label text="Email" styleClass="field-label"/>
+                <TextField fx:id="emailField"/>
+                <Label text="You log in with this email." styleClass="field-hint"/>
+                <Label fx:id="emailError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field">
+                <Label text="Phone (optional)" styleClass="field-label"/>
+                <TextField fx:id="phoneField" promptText="403-555-0142"/>
+                <Label fx:id="phoneError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <HBox styleClass="button-row">
+                <Button fx:id="saveProfileButton" text="Save profile" onAction="#onSaveProfile" styleClass="accent"/>
+            </HBox>
+        </VBox>
+
+        <!-- Agents and administrators: read-only details. -->
+        <HBox fx:id="profileDetails" styleClass="detail-row">
+            <VBox styleClass="detail-item">
+                <Label text="Name" styleClass="text-muted"/>
+                <Label fx:id="nameLabel" styleClass="detail-value"/>
+            </VBox>
+            <VBox styleClass="detail-item">
+                <Label text="Email" styleClass="text-muted"/>
+                <Label fx:id="emailLabel" styleClass="detail-value"/>
+            </VBox>
+            <VBox styleClass="detail-item">
+                <Label text="Phone" styleClass="text-muted"/>
+                <Label fx:id="phoneLabel" styleClass="detail-value"/>
+            </VBox>
+            <VBox styleClass="detail-item">
+                <Label text="Role" styleClass="text-muted"/>
+                <Label fx:id="roleLabel" styleClass="detail-value"/>
+            </VBox>
+        </HBox>
+    </VBox>
+
+    <VBox styleClass="card,account-card">
+        <Label text="Change password" styleClass="card-title"/>
+        <VBox styleClass="form-field">
+            <Label text="Current password" styleClass="field-label"/>
+            <PasswordField fx:id="currentPasswordField"/>
+            <Label fx:id="currentPasswordError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="form-field">
+            <Label text="New password" styleClass="field-label"/>
+            <PasswordField fx:id="newPasswordField"/>
+            <Label text="At least 8 characters, with a letter and a digit." styleClass="field-hint"/>
+            <Label fx:id="newPasswordError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="form-field">
+            <Label text="Confirm new password" styleClass="field-label"/>
+            <PasswordField fx:id="confirmPasswordField"/>
+            <Label fx:id="confirmPasswordError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+        <HBox styleClass="button-row">
+            <Button fx:id="changePasswordButton" text="Change password" onAction="#onChangePassword"
+                    styleClass="accent"/>
+        </HBox>
+    </VBox>
+</VBox>

@@ -21,6 +21,18 @@ public final class AppSession {
         this.bookingFor = null;
     }
 
+    /**
+     * Replaces the logged-in user with a fresh copy of the same account, e.g. after they edit their own profile,
+     * so the session doesn't keep a stale name or email.
+     */
+    public void refreshUser(User updated) {
+        Objects.requireNonNull(updated);
+        if (currentUser == null || currentUser.getId() != updated.getId()) {
+            throw new IllegalArgumentException("Only the logged-in user's own account can be refreshed");
+        }
+        this.currentUser = updated;
+    }
+
     /** Ends the session. */
     public void logout() {
         this.currentUser = null;
