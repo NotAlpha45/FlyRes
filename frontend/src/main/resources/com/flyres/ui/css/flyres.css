@@ -471,6 +471,21 @@
     -fx-alignment: top-center;
 }
 
+/* ---------- Admin: flights (FLY-19) ---------- */
+
+.flight-form {
+    -fx-max-width: 720px;
+}
+
+.time-field {
+    -fx-pref-width: 88px;
+    -fx-max-width: 88px;
+}
+
+.price-field {
+    -fx-max-width: 200px;
+}
+
 /* A neutral heads-up inside a form, e.g. "Layout changes apply to new flights only." */
 .form-note {
     -fx-background-color: -color-accent-subtle;

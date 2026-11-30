@@ -24,6 +24,11 @@ public enum ViewId {
     CHANGE_SEAT("Change seat", "trips/ChangeSeatView.fxml", true),
     CUSTOMERS("Customers", "customers/CustomerListView.fxml", true, Role.AGENT),
     SCHEDULE("Flight schedule", "schedule/ScheduleView.fxml", true, Role.AGENT, Role.ADMIN),
+    MANAGE_FLIGHTS("Flights", "admin/ManageFlightsView.fxml", true, Role.ADMIN),
+    /** Opened from Flights (New flight); not listed in the sidebar. */
+    FLIGHT_FORM("New flight", "admin/FlightFormView.fxml", true),
+    /** The same form in edit mode, opened from Flights; not listed in the sidebar. */
+    FLIGHT_EDIT("Edit flight", "admin/FlightFormView.fxml", true),
     ROUTES("Routes", "admin/RoutesView.fxml", true, Role.ADMIN),
     AIRCRAFT("Aircraft", "admin/AircraftView.fxml", true, Role.ADMIN),
     /** Opened from Customers; not listed in the sidebar. */

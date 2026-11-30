@@ -60,6 +60,28 @@ public final class SqliteSeatRepository implements SeatRepository {
         }
     }
 
+    @Override
+    public int insertForFlight(long flightId, int seatRows, int seatsPerRow) {
+        // The same rule as seed.sql: rows 1..n, letters A..J, so 1A, 1B, ..., 2A, ...
+        String sql = """
+                WITH RECURSIVE
+                    seat_row (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seat_row WHERE n < ?),
+                    seat_col (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seat_col WHERE n < ?)
+                INSERT INTO seats (flight_id, seat_label)
+                SELECT ?, seat_row.n || substr('ABCDEFGHIJ', seat_col.n, 1)
+                FROM seat_row, seat_col
+                ORDER BY seat_row.n, seat_col.n
+                """;
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setInt(1, seatRows);
+            statement.setInt(2, seatsPerRow);
+            statement.setLong(3, flightId);
+            return statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not create the seats of flight " + flightId, e);
+        }
+    }
+
     private static Seat toSeat(ResultSet row) throws SQLException {
         return new Seat(row.getLong("id"), row.getLong("flight_id"), row.getString("seat_label"));
     }

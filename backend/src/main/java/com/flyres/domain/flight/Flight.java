@@ -46,6 +46,11 @@ public final class Flight {
     }
 
     /** Scheduled time in the air. */
+    /** True if an administrator may still change the schedule or price: SCHEDULED and not departed. */
+    public boolean isEditable(Clock clock) {
+        return status == FlightStatus.SCHEDULED && !isDeparted(clock);
+    }
+
     public Duration duration() {
         return Duration.between(departureTime, arrivalTime);
     }

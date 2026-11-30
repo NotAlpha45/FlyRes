@@ -43,10 +43,12 @@ public final class FlightTable extends TableView<FlightSummary> {
         getColumns().add(numericColumn("Load", 88, FlightTable::load));
     }
 
-    /** Seats with a confirmed reservation over the aircraft's capacity: {@code "84 / 100"}. */
+    /**
+     * Seats with a confirmed reservation over the flight's seats: {@code "84 / 100"}. Uses the flight's own seat
+     * count, which stays as generated even if its aircraft's layout changes later.
+     */
     public static String load(FlightSummary summary) {
-        int capacity = summary.flight().getAircraft().capacity();
-        return (capacity - summary.availableSeats()) + " / " + capacity;
+        return summary.bookedSeats() + " / " + summary.seatCount();
     }
 
     /** Shows {@code message} instead of an empty table. */
