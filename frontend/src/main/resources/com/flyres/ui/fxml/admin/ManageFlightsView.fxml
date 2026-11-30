@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.flyres.ui.component.FlightTable?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Administrators: every flight in a date range (scheduled, departed, archived), with New flight and Edit. -->
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.admin.ManageFlightsViewController"
+      styleClass="page">
+
+    <VBox styleClass="card">
+        <HBox styleClass="card-header">
+            <Label text="Flights" styleClass="card-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="New flight" onAction="#onNewFlight" styleClass="accent"/>
+        </HBox>
+
+        <HBox styleClass="form-row,search-form">
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="From" styleClass="field-label"/>
+                <DatePicker fx:id="fromPicker" maxWidth="Infinity"/>
+                <Label fx:id="fromError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="To" styleClass="field-label"/>
+                <DatePicker fx:id="toPicker" maxWidth="Infinity"/>
+                <Label fx:id="toError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Status" styleClass="field-label"/>
+                <ComboBox fx:id="statusBox" maxWidth="Infinity"/>
+            </VBox>
+        </HBox>
+
+        <HBox styleClass="button-row">
+            <Button text="Show flights" onAction="#onShow" defaultButton="true"/>
+            <Label text="Departed and archived flights are listed but can't be edited." styleClass="field-hint"/>
+        </HBox>
+    </VBox>
+
+    <VBox styleClass="card">
+        <Label fx:id="resultsTitle" text="Flights" styleClass="card-title"/>
+        <FlightTable fx:id="flightTable"/>
+    </VBox>
+</VBox>

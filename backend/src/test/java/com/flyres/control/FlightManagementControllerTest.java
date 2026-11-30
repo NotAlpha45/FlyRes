@@ -1,10 +1,16 @@
 package com.flyres.control;
 
 import static com.flyres.control.FlightManagementController.AIRLINE_ID;
+import static com.flyres.control.FlightManagementController.AIRCRAFT_ID;
+import static com.flyres.control.FlightManagementController.ARRIVAL;
+import static com.flyres.control.FlightManagementController.DEPARTURE;
 import static com.flyres.control.FlightManagementController.DESTINATION;
+import static com.flyres.control.FlightManagementController.FLIGHT_NUMBER;
 import static com.flyres.control.FlightManagementController.MODEL;
 import static com.flyres.control.FlightManagementController.ORIGIN;
+import static com.flyres.control.FlightManagementController.PRICE;
 import static com.flyres.control.FlightManagementController.REGISTRATION;
+import static com.flyres.control.FlightManagementController.ROUTE_ID;
 import static com.flyres.control.FlightManagementController.SEATS_PER_ROW;
 import static com.flyres.control.FlightManagementController.SEAT_ROWS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flyres.common.exception.AccessDeniedException;
+import com.flyres.common.exception.BookingException;
 import com.flyres.common.exception.DataAccessException;
 import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
@@ -21,18 +28,30 @@ import com.flyres.data.TransactionRunner;
 import com.flyres.data.sqlite.SqliteAircraftRepository;
 import com.flyres.data.sqlite.SqliteAirlineRepository;
 import com.flyres.data.sqlite.SqliteAirportRepository;
+import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqliteRouteRepository;
+import com.flyres.data.sqlite.SqliteSeatRepository;
 import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.domain.flight.Aircraft;
 import com.flyres.domain.flight.AircraftOverview;
 import com.flyres.domain.flight.AircraftRequest;
 import com.flyres.domain.flight.Airline;
+import com.flyres.domain.flight.Flight;
+import com.flyres.domain.flight.FlightRequest;
+import com.flyres.domain.flight.FlightStatus;
+import com.flyres.domain.flight.FlightStatusFilter;
+import com.flyres.domain.flight.FlightSummary;
+import com.flyres.domain.flight.FlightUpdate;
 import com.flyres.domain.flight.Route;
 import com.flyres.domain.flight.RouteOverview;
+import com.flyres.domain.flight.Seat;
+import com.flyres.domain.flight.SeatAvailability;
 import com.flyres.domain.user.User;
 import com.flyres.repository.RouteRepository;
+import com.flyres.repository.SeatRepository;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +73,9 @@ class FlightManagementControllerTest {
 
     private DatabaseManager database;
     private SqliteUserRepository users;
+    private SqliteFlightRepository flights;
+    private SqliteSeatRepository seats;
+    private Clock now;
     private FlightManagementController management;
     private User admin;
 
@@ -61,10 +83,12 @@ class FlightManagementControllerTest {
     void setUp() {
         database = DatabaseManager.forTestingWithSeedData();
         users = new SqliteUserRepository(database);
-        Clock now = Clock.fixed(Clock.systemDefaultZone().instant(), Clock.systemDefaultZone().getZone());
+        flights = new SqliteFlightRepository(database);
+        seats = new SqliteSeatRepository(database);
+        now = Clock.fixed(Clock.systemDefaultZone().instant(), Clock.systemDefaultZone().getZone());
         management = new FlightManagementController(new SqliteAircraftRepository(database),
                 new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
-                new SqliteAirportRepository(database), new TransactionRunner(database), now);
+                new SqliteAirportRepository(database), flights, seats, new TransactionRunner(database), now);
         admin = user(1);
     }
 
@@ -343,7 +367,7 @@ class FlightManagementControllerTest {
         };
         FlightManagementController failing = new FlightManagementController(new SqliteAircraftRepository(database),
                 new SqliteAirlineRepository(database), failingSecondInsert, new SqliteAirportRepository(database),
-                new TransactionRunner(database), Clock.systemDefaultZone());
+                flights, seats, new TransactionRunner(database), Clock.systemDefaultZone());
 
         assertThrows(DataAccessException.class, () -> failing.addRoute(admin, "YYC", "YHZ", true));
 
@@ -360,6 +384,344 @@ class FlightManagementControllerTest {
 
     private static List<String> codes(List<Route> routes) {
         return routes.stream().map(route -> route.origin().code() + "-" + route.destination().code()).toList();
+    }
+
+    // ---------- createFlight, updateFlight, listFlights (FLY-19) ----------
+    // Seeded flights used here: AC211 (id 1) and AC214 (id 2) on C-FDAC tomorrow 07:00 and 18:00–19:30;
+    // F8603 (id 16) on C-FLFA, archived, day +9 06:45–10:40. C-GWSA (id 3) has no flight tomorrow.
+
+    private static final long YYC_YVR = 1;
+    private static final long C_GWSA = 3;
+    private static final long C_FLFA = 5;
+
+    private LocalDateTime tomorrowAt(int hour, int minute) {
+        return LocalDate.now(now).plusDays(1).atTime(hour, minute);
+    }
+
+    private FlightRequest ws205() {
+        return new FlightRequest("WS205", YYC_YVR, C_GWSA, tomorrowAt(14, 0), tomorrowAt(15, 30), 19900);
+    }
+
+    @Test
+    void createFlight_valid_createsFlightAndAllSeats() {
+        Flight created = management.createFlight(admin, ws205());
+
+        assertEquals("WS205", created.getFlightNumber());
+        assertEquals("YYC", created.getRoute().origin().code());
+        assertEquals(FlightStatus.SCHEDULED, created.getStatus());
+        List<SeatAvailability> seatMap = seats.findByFlight(created.getId());
+        assertEquals(150, seatMap.size());
+        assertEquals("1A", seatMap.get(0).seat().label());
+        assertEquals("25F", seatMap.get(149).seat().label());
+        FlightSummary found = flights.search("YYC", "YVR", tomorrowAt(0, 0), tomorrowAt(23, 59), "WS").stream()
+                .filter(summary -> summary.flight().getId() == created.getId()).findFirst().orElseThrow();
+        assertEquals(150, found.availableSeats());
+        assertEquals(19900, found.flight().getPriceCents());
+    }
+
+    @Test
+    void createFlight_lowerCaseNumberAndSeconds_areNormalised() {
+        Flight created = management.createFlight(admin, new FlightRequest(" ws205 ", YYC_YVR, C_GWSA,
+                tomorrowAt(14, 0).plusSeconds(42), tomorrowAt(15, 30), 19900));
+
+        assertEquals("WS205", created.getFlightNumber());
+        assertEquals(tomorrowAt(14, 0), created.getDepartureTime());
+    }
+
+    @Test
+    void createFlight_redEye_succeeds() {
+        Flight created = management.createFlight(admin, new FlightRequest("WS207", YYC_YVR, C_GWSA,
+                tomorrowAt(23, 30), tomorrowAt(23, 30).plusHours(2), 19900));
+
+        assertEquals(tomorrowAt(23, 30).plusHours(2), created.getArrivalTime());
+    }
+
+    @Test
+    void createFlight_prefixMismatch_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("AC999", YYC_YVR, C_GWSA, tomorrowAt(14, 0), tomorrowAt(15, 30), 19900)));
+
+        assertEquals(Set.of(FLIGHT_NUMBER), e.getFieldErrors().keySet());
+        assertTrue(e.getFieldErrors().get(FLIGHT_NUMBER).contains("WS"));
+    }
+
+    @Test
+    void createFlight_badNumberPattern_throwsValidationException() {
+        for (String number : List.of("", "W205", "WS12345", "WS-205", "WSX05")) {
+            ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                    new FlightRequest(number, YYC_YVR, C_GWSA, tomorrowAt(14, 0), tomorrowAt(15, 30), 19900)),
+                    number);
+            assertEquals(Set.of(FLIGHT_NUMBER), e.getFieldErrors().keySet(), number);
+        }
+    }
+
+    @Test
+    void createFlight_arrivalBeforeDeparture_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("WS205", YYC_YVR, C_GWSA, tomorrowAt(14, 0), tomorrowAt(14, 0), 19900)));
+
+        assertEquals(Set.of(ARRIVAL), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void createFlight_longerThan20Hours_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("WS205", YYC_YVR, C_GWSA, tomorrowAt(1, 0), tomorrowAt(21, 1), 19900)));
+
+        assertEquals(Set.of(ARRIVAL), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void createFlight_pastDeparture_throwsValidationException() {
+        LocalDateTime past = LocalDateTime.now(now).minusHours(1);
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("WS205", YYC_YVR, C_GWSA, past, past.plusHours(2), 19900)));
+
+        assertEquals(Set.of(DEPARTURE), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void createFlight_priceOutOfRange_throwsValidationException() {
+        for (long price : List.of(0L, -100L, 1_000_001L)) {
+            ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                    new FlightRequest("WS205", YYC_YVR, C_GWSA, tomorrowAt(14, 0), tomorrowAt(15, 30), price)));
+            assertEquals(Set.of(PRICE), e.getFieldErrors().keySet(), String.valueOf(price));
+        }
+    }
+
+    @Test
+    void createFlight_unknownRouteAndAircraft_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("WS205", 999, 999, tomorrowAt(14, 0), tomorrowAt(15, 30), 19900)));
+
+        assertEquals(Set.of(ROUTE_ID, AIRCRAFT_ID), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void createFlight_aircraftOverlap_throwsValidationException() {
+        // C-FDAC flies AC214 tomorrow 18:00–19:30.
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("AC990", YYC_YVR, C_FDAC, tomorrowAt(18, 30), tomorrowAt(20, 0), 18900)));
+
+        assertEquals(Map.of(AIRCRAFT_ID, "C-FDAC is already flying AC214 at that time."), e.getFieldErrors());
+    }
+
+    @Test
+    void createFlight_touchingButNotOverlapping_succeeds() {
+        // AC214 lands at 19:30; a flight departing exactly then doesn't overlap [18:00, 19:30).
+        Flight created = management.createFlight(admin, new FlightRequest("AC990", YYC_YVR, C_FDAC,
+                tomorrowAt(19, 30), tomorrowAt(21, 0), 18900));
+
+        assertEquals("AC990", created.getFlightNumber());
+    }
+
+    @Test
+    void createFlight_overlapWithArchivedFlight_succeeds() {
+        Flight archived = flights.findById(16).orElseThrow();
+
+        Flight created = management.createFlight(admin, new FlightRequest("F8650", 3, C_FLFA,
+                archived.getDepartureTime().plusMinutes(15), archived.getArrivalTime(), 21900));
+
+        assertEquals(C_FLFA, created.getAircraft().id());
+    }
+
+    @Test
+    void createFlight_duplicateNumberAndDeparture_throwsValidationException() {
+        // AC211 departs tomorrow at 07:00 on C-FDAC; the same number and time on C-FKAC is refused.
+        ValidationException e = assertThrows(ValidationException.class, () -> management.createFlight(admin,
+                new FlightRequest("AC211", YYC_YVR, 2, tomorrowAt(7, 0), tomorrowAt(8, 30), 18900)));
+
+        assertEquals(Set.of(DEPARTURE), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void createFlight_sameNumberOtherDay_succeeds() {
+        Flight created = management.createFlight(admin, new FlightRequest("AC211", YYC_YVR, 2,
+                tomorrowAt(7, 0).plusDays(1), tomorrowAt(8, 30).plusDays(1), 18900));
+
+        assertEquals("AC211", created.getFlightNumber());
+    }
+
+    @Test
+    void createFlight_seatInsertFails_rollsBack() {
+        SeatRepository failingSeats = new SeatRepository() {
+            @Override
+            public List<SeatAvailability> findByFlight(long flightId) {
+                return seats.findByFlight(flightId);
+            }
+
+            @Override
+            public Optional<Seat> findById(long seatId) {
+                return seats.findById(seatId);
+            }
+
+            @Override
+            public int insertForFlight(long flightId, int seatRows, int seatsPerRow) {
+                throw new DataAccessException("simulated failure", new SQLException("boom"));
+            }
+        };
+        FlightManagementController failing = new FlightManagementController(new SqliteAircraftRepository(database),
+                new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
+                new SqliteAirportRepository(database), flights, failingSeats, new TransactionRunner(database), now);
+
+        assertThrows(DataAccessException.class, () -> failing.createFlight(admin, ws205()));
+
+        assertFalse(flights.existsByNumberAndDeparture("WS205", tomorrowAt(14, 0), null));
+    }
+
+    @Test
+    void createFlight_asAgent_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> management.createFlight(user(2), ws205()));
+        assertThrows(AccessDeniedException.class, () -> management.createFlight(user(3), ws205()));
+        assertFalse(flights.existsByNumberAndDeparture("WS205", tomorrowAt(14, 0), null));
+    }
+
+    @Test
+    void updateFlight_price_doesNotChangeExistingReservations() throws SQLException {
+        Map<String, Long> before = reservationAmounts();
+        Flight ac211 = flights.findById(1).orElseThrow();
+
+        Flight updated = management.updateFlight(admin, 1,
+                new FlightUpdate(ac211.getDepartureTime(), ac211.getArrivalTime(), 25900));
+
+        assertEquals(25900, updated.getPriceCents());
+        assertEquals(before, reservationAmounts());
+    }
+
+    @Test
+    void updateFlight_newTimes_updates() {
+        Flight updated = management.updateFlight(admin, 1,
+                new FlightUpdate(tomorrowAt(8, 0), tomorrowAt(9, 45), 18900));
+
+        assertEquals(tomorrowAt(8, 0), updated.getDepartureTime());
+        assertEquals(tomorrowAt(9, 45), updated.getArrivalTime());
+        assertEquals("AC211", updated.getFlightNumber());
+    }
+
+    @Test
+    void updateFlight_ownTimesUnchanged_doesNotOverlapItself() {
+        Flight ac214 = flights.findById(2).orElseThrow();
+
+        Flight updated = management.updateFlight(admin, 2,
+                new FlightUpdate(ac214.getDepartureTime(), ac214.getArrivalTime(), 20900));
+
+        assertEquals(20900, updated.getPriceCents());
+    }
+
+    @Test
+    void updateFlight_intoAnotherFlightsSlot_throwsValidationException() {
+        // Moving AC211 into AC214's slot on the same aircraft.
+        ValidationException e = assertThrows(ValidationException.class, () -> management.updateFlight(admin, 1,
+                new FlightUpdate(tomorrowAt(18, 0), tomorrowAt(19, 0), 18900)));
+
+        assertEquals(Set.of(AIRCRAFT_ID), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void updateFlight_departed_throwsBookingException() {
+        Clock later = Clock.offset(now, java.time.Duration.ofDays(30));
+        FlightManagementController inAMonth = new FlightManagementController(new SqliteAircraftRepository(database),
+                new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
+                new SqliteAirportRepository(database), flights, seats, new TransactionRunner(database), later);
+
+        BookingException e = assertThrows(BookingException.class, () -> inAMonth.updateFlight(admin, 1,
+                new FlightUpdate(tomorrowAt(7, 0).plusDays(40), tomorrowAt(8, 30).plusDays(40), 18900)));
+
+        assertEquals(FlightManagementController.FLIGHT_NOT_EDITABLE, e.getMessage());
+    }
+
+    @Test
+    void updateFlight_archived_throwsBookingException() {
+        Flight archived = flights.findById(16).orElseThrow();
+
+        assertThrows(BookingException.class, () -> management.updateFlight(admin, 16,
+                new FlightUpdate(archived.getDepartureTime(), archived.getArrivalTime(), 1000)));
+    }
+
+    @Test
+    void updateFlight_unknownId_throwsNotFoundException() {
+        assertThrows(NotFoundException.class, () -> management.updateFlight(admin, 999,
+                new FlightUpdate(tomorrowAt(8, 0), tomorrowAt(9, 0), 18900)));
+    }
+
+    @Test
+    void updateFlight_asAgent_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> management.updateFlight(user(2), 1,
+                new FlightUpdate(tomorrowAt(8, 0), tomorrowAt(9, 0), 100)));
+        assertEquals(18900, flights.findById(1).orElseThrow().getPriceCents());
+    }
+
+    @Test
+    void listFlights_allStatuses_includesArchivedAndSortsByDeparture() {
+        LocalDate today = LocalDate.now(now);
+
+        List<FlightSummary> all = management.listFlights(admin, today, today.plusDays(30), FlightStatusFilter.ALL);
+        List<FlightSummary> archived = management.listFlights(admin, today, today.plusDays(30),
+                FlightStatusFilter.ARCHIVED);
+        List<FlightSummary> scheduled = management.listFlights(admin, today, today.plusDays(30),
+                FlightStatusFilter.SCHEDULED);
+
+        assertEquals(16, all.size());
+        assertEquals(List.of("F8603"), archived.stream().map(s -> s.flight().getFlightNumber()).toList());
+        assertEquals(15, scheduled.size());
+        List<LocalDateTime> departures = all.stream().map(s -> s.flight().getDepartureTime()).toList();
+        assertEquals(departures.stream().sorted().toList(), departures);
+    }
+
+    @Test
+    void listFlights_departed_derivedFromTheClock() {
+        Clock later = Clock.offset(now, java.time.Duration.ofDays(3));
+        FlightManagementController inThreeDays = new FlightManagementController(
+                new SqliteAircraftRepository(database), new SqliteAirlineRepository(database),
+                new SqliteRouteRepository(database), new SqliteAirportRepository(database), flights, seats,
+                new TransactionRunner(database), later);
+        LocalDate today = LocalDate.now(now);
+
+        List<FlightSummary> departed = inThreeDays.listFlights(admin, today, today.plusDays(30),
+                FlightStatusFilter.DEPARTED);
+
+        assertTrue(departed.stream().allMatch(s -> s.flight().isDeparted(later)));
+        assertTrue(departed.stream().anyMatch(s -> s.flight().getFlightNumber().equals("AC211")));
+    }
+
+    @Test
+    void listFlights_bookedSeats_countConfirmedReservations() {
+        LocalDate today = LocalDate.now(now);
+
+        FlightSummary ws101 = management.listFlights(admin, today, today.plusDays(3), FlightStatusFilter.ALL).stream()
+                .filter(s -> s.flight().getId() == 3).findFirst().orElseThrow();
+
+        assertEquals(150, ws101.seatCount());
+        assertEquals(2, ws101.bookedSeats());
+    }
+
+    @Test
+    void listFlights_toBeforeFrom_throwsValidationException() {
+        LocalDate today = LocalDate.now(now);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> management.listFlights(admin, today, today.minusDays(1), FlightStatusFilter.ALL));
+
+        assertEquals(Set.of(FlightManagementController.TO), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void listFlights_asAgent_throwsAccessDeniedException() {
+        LocalDate today = LocalDate.now(now);
+
+        assertThrows(AccessDeniedException.class,
+                () -> management.listFlights(user(2), today, today, FlightStatusFilter.ALL));
+    }
+
+    private Map<String, Long> reservationAmounts() throws SQLException {
+        Map<String, Long> amounts = new java.util.TreeMap<>();
+        try (var statement = database.getConnection().createStatement();
+             var rows = statement.executeQuery("SELECT confirmation_code, amount_cents FROM reservations")) {
+            while (rows.next()) {
+                amounts.put(rows.getString(1), rows.getLong(2));
+            }
+        }
+        return amounts;
     }
 
     private int seatCountOfFlight(long flightId) throws SQLException {
