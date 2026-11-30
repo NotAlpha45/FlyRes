@@ -460,6 +460,17 @@
     -fx-max-width: 640px;
 }
 
+/* ---------- Admin: routes (FLY-18) ---------- */
+
+.route-table {
+    -fx-pref-height: 320px;
+}
+
+/* The swap button sits between the two airport pickers, aligned with the inputs. */
+.swap-field {
+    -fx-alignment: top-center;
+}
+
 /* A neutral heads-up inside a form, e.g. "Layout changes apply to new flights only." */
 .form-note {
     -fx-background-color: -color-accent-subtle;
