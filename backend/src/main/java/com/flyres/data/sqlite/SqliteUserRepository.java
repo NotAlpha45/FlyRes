@@ -108,6 +108,19 @@ public final class SqliteUserRepository implements UserRepository {
     }
 
     @Override
+    public void updatePassword(long userId, PasswordHash password) {
+        String sql = "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?";
+        try (PreparedStatement statement = connection().prepareStatement(sql)) {
+            statement.setString(1, password.hash());
+            statement.setString(2, password.salt());
+            statement.setLong(3, userId);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not update the password of user " + userId, e);
+        }
+    }
+
+    @Override
     public User insert(NewUser user) {
         String sql = """
                 INSERT INTO users (role, email, password_hash, password_salt, first_name, last_name, phone, created_at)
