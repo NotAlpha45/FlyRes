@@ -1,29 +1,42 @@
 package com.flyres.control;
 
 import static com.flyres.control.FlightManagementController.AIRLINE_ID;
+import static com.flyres.control.FlightManagementController.DESTINATION;
 import static com.flyres.control.FlightManagementController.MODEL;
+import static com.flyres.control.FlightManagementController.ORIGIN;
 import static com.flyres.control.FlightManagementController.REGISTRATION;
 import static com.flyres.control.FlightManagementController.SEATS_PER_ROW;
 import static com.flyres.control.FlightManagementController.SEAT_ROWS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flyres.common.exception.AccessDeniedException;
+import com.flyres.common.exception.DataAccessException;
 import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
 import com.flyres.data.DatabaseManager;
+import com.flyres.data.TransactionRunner;
 import com.flyres.data.sqlite.SqliteAircraftRepository;
 import com.flyres.data.sqlite.SqliteAirlineRepository;
+import com.flyres.data.sqlite.SqliteAirportRepository;
+import com.flyres.data.sqlite.SqliteRouteRepository;
 import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.domain.flight.Aircraft;
 import com.flyres.domain.flight.AircraftOverview;
 import com.flyres.domain.flight.AircraftRequest;
 import com.flyres.domain.flight.Airline;
+import com.flyres.domain.flight.Route;
+import com.flyres.domain.flight.RouteOverview;
 import com.flyres.domain.user.User;
+import com.flyres.repository.RouteRepository;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +63,8 @@ class FlightManagementControllerTest {
         users = new SqliteUserRepository(database);
         Clock now = Clock.fixed(Clock.systemDefaultZone().instant(), Clock.systemDefaultZone().getZone());
         management = new FlightManagementController(new SqliteAircraftRepository(database),
-                new SqliteAirlineRepository(database), now);
+                new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
+                new SqliteAirportRepository(database), new TransactionRunner(database), now);
         admin = user(1);
     }
 
@@ -224,6 +238,128 @@ class FlightManagementControllerTest {
     void updateAircraft_asAgent_throwsAccessDeniedException() {
         assertThrows(AccessDeniedException.class, () -> management.updateAircraft(user(2), C_FDAC,
                 new AircraftRequest(AIR_CANADA, "C-FDAC", "Hacked", 20, 5)));
+    }
+
+    // ---------- listRoutes, addRoute (FLY-18) ----------
+
+    @Test
+    void listRoutes_asAdmin_returnsSeededRoutes() {
+        assertEquals(11, management.listRoutes(admin).size());
+        assertEquals(7, management.listAirports(admin).size());
+    }
+
+    @Test
+    void listRoutes_asAgent_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> management.listRoutes(user(2)));
+        assertThrows(AccessDeniedException.class, () -> management.listAirports(user(3)));
+    }
+
+    @Test
+    void addRoute_new_creates() {
+        List<Route> created = management.addRoute(admin, "YYC", "YHZ", false);
+
+        assertEquals(List.of("YYC-YHZ"), codes(created));
+        assertEquals(12, management.listRoutes(admin).size());
+    }
+
+    @Test
+    void addRoute_withReturn_createsBoth() {
+        List<Route> created = management.addRoute(admin, " yyc ", "yhz", true);
+
+        assertEquals(List.of("YYC-YHZ", "YHZ-YYC"), codes(created));
+        assertEquals(13, management.listRoutes(admin).size());
+    }
+
+    @Test
+    void addRoute_withReturnWhenReturnExists_createsOutboundOnly() {
+        // YYZ → YHZ is seeded; YHZ → YYZ is not.
+        List<Route> created = management.addRoute(admin, "YHZ", "YYZ", true);
+
+        assertEquals(List.of("YHZ-YYZ"), codes(created));
+        assertEquals(12, management.listRoutes(admin).size());
+    }
+
+    @Test
+    void addRoute_duplicate_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> management.addRoute(admin, "YYC", "YVR", true));
+
+        assertEquals(Map.of(DESTINATION, FlightManagementController.ROUTE_EXISTS), e.getFieldErrors());
+        assertEquals(11, management.listRoutes(admin).size());
+    }
+
+    @Test
+    void addRoute_sameAirport_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> management.addRoute(admin, "YYC", "yyc", false));
+
+        assertEquals(Set.of(DESTINATION), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void addRoute_unknownAirport_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> management.addRoute(admin, "XXX", "YHZ", false));
+
+        assertEquals(Set.of(ORIGIN), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void addRoute_blankCodes_reportsBothFields() {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> management.addRoute(admin, null, " ", false));
+
+        assertEquals(Set.of(ORIGIN, DESTINATION), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void addRoute_returnInsertFails_rollsBackTheOutboundRoute() {
+        SqliteRouteRepository real = new SqliteRouteRepository(database);
+        RouteRepository failingSecondInsert = new RouteRepository() {
+            private int inserts;
+
+            @Override
+            public List<RouteOverview> findAll(LocalDateTime now) {
+                return real.findAll(now);
+            }
+
+            @Override
+            public Optional<Route> findById(long id) {
+                return real.findById(id);
+            }
+
+            @Override
+            public boolean exists(long originAirportId, long destinationAirportId) {
+                return real.exists(originAirportId, destinationAirportId);
+            }
+
+            @Override
+            public Route insert(long originAirportId, long destinationAirportId) {
+                if (++inserts == 2) {
+                    throw new DataAccessException("simulated failure", new SQLException("boom"));
+                }
+                return real.insert(originAirportId, destinationAirportId);
+            }
+        };
+        FlightManagementController failing = new FlightManagementController(new SqliteAircraftRepository(database),
+                new SqliteAirlineRepository(database), failingSecondInsert, new SqliteAirportRepository(database),
+                new TransactionRunner(database), Clock.systemDefaultZone());
+
+        assertThrows(DataAccessException.class, () -> failing.addRoute(admin, "YYC", "YHZ", true));
+
+        assertFalse(real.exists(1, 7));
+        assertEquals(11, management.listRoutes(admin).size());
+    }
+
+    @Test
+    void addRoute_asAgent_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> management.addRoute(user(2), "YYC", "YHZ", false));
+        assertThrows(AccessDeniedException.class, () -> management.addRoute(user(3), "YYC", "YHZ", false));
+        assertEquals(11, management.listRoutes(admin).size());
+    }
+
+    private static List<String> codes(List<Route> routes) {
+        return routes.stream().map(route -> route.origin().code() + "-" + route.destination().code()).toList();
     }
 
     private int seatCountOfFlight(long flightId) throws SQLException {
