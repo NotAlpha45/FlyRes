@@ -51,13 +51,14 @@ repeat while (Credentials rejected?) is (yes: "Email or password is incorrect.")
 :SceneRouter.startSession:
 build the sidebar for the user's role;
 if (Role?) then (CUSTOMER)
-  :Sidebar: Home, Search flights, My trips;
+  :Sidebar: Home, Search flights, My trips,
+  My account;
 elseif () then (AGENT)
   :Sidebar: Home, Search flights,
-  Customers, Flight schedule;
+  Customers, Flight schedule, My account;
 else (ADMIN)
-  :Sidebar: Home, Flight schedule
-  (flight management to come);
+  :Sidebar: Home, Flight schedule, Flights,
+  Routes, Aircraft, My account;
 endif
 :Show Home;
 |User|

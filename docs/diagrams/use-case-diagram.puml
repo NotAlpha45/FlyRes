@@ -31,6 +31,7 @@ rectangle "FlyRes" {
     usecase "Log in" as UC_Login
     usecase "Log out" as UC_Logout
     usecase "Register an account" as UC_Register
+    usecase "Manage my account\n(change password,\nedit own profile)" as UC_Account
     usecase "Receive monthly\npromotions" as UC_ReceivePromo
   }
 
@@ -55,6 +56,7 @@ rectangle "FlyRes" {
 
 User --> UC_Login
 User --> UC_Logout
+User --> UC_Account
 Customer --> UC_Register
 
 Customer --> UC_Search

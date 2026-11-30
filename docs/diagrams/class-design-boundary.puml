@@ -1,42 +1,46 @@
 @startuml class-design-boundary
 !include style.iuml
+' Smetana honours "left to right direction" (boundaries left, controls right); ELK puts them in one long row.
+!pragma layout smetana
 title Class diagram 3 of 3: boundaries (com.flyres.ui.view.*) and the controls they call
-' Design view: each <<boundary>> reads input, calls one control method, shows the result or the error.
-' JavaFX types are left out. Labels name the control method called.
+' Design view: each <<boundary>> reads input, calls one control method per action, and shows the result or the
+' error. Boundaries are grouped by feature package; the exact method each one calls is in the traceability table
+' (design document §9). JavaFX types are left out.
 hide empty members
 left to right direction
 skinparam ClassStereotypeFontColor #8A5A00
 
-package "ui" {
-  class AppSession {
-    + login(user) : void
-    + logout() : void
-    + requireUser() : User
-    + startBookingFor(customer : Customer) : void
-    + stopBookingFor() : void
-    + bookingFor() : Optional<Customer>
-  }
-  class SceneRouter {
-    + goTo(view : ViewId) : C
-    + startSession(user : User) : void
-    + logout() : void
-  }
-}
-
-package "ui.view.*" {
+package "ui.view.auth" as auth {
   class LoginViewController <<boundary>>
   class RegisterViewController <<boundary>>
+}
+package "ui.view.account" as account {
+  class AccountViewController <<boundary>>
+}
+package "ui.view.search + booking" as booking {
   class FlightSearchViewController <<boundary>>
   class FlightDetailsViewController <<boundary>>
   class PaymentViewController <<boundary>>
   class BookingConfirmationViewController <<boundary>>
+}
+package "ui.view.trips" as trips {
   class MyTripsViewController <<boundary>>
   class TripDetailsViewController <<boundary>>
   class ChangeSeatViewController <<boundary>>
+}
+package "ui.view.customers" as customers {
   class CustomerListViewController <<boundary>>
   class CustomerProfileViewController <<boundary>>
   class CustomerFormViewController <<boundary>>
+}
+package "ui.view.schedule" as schedule {
   class ScheduleViewController <<boundary>>
+}
+package "ui.view.admin" as admin {
+  class ManageFlightsViewController <<boundary>>
+  class FlightFormViewController <<boundary>>
+  class RoutesViewController <<boundary>>
+  class AircraftViewController <<boundary>>
 }
 
 package "control" {
@@ -44,26 +48,46 @@ package "control" {
   class FlightSearchController <<control>>
   class BookingController <<control>>
   class CustomerManagementController <<control>>
+  class FlightManagementController <<control>>
 }
 
-LoginViewController ..> AuthenticationController : login
-RegisterViewController ..> AuthenticationController : registerCustomer
-FlightSearchViewController ..> FlightSearchController : searchFlights
-FlightDetailsViewController ..> FlightSearchController : getFlightDetails
-PaymentViewController ..> BookingController : book
-MyTripsViewController ..> BookingController : listMyReservations
-TripDetailsViewController ..> BookingController : getReservation,\ncancelReservation
-ChangeSeatViewController ..> BookingController : changeSeat
-ChangeSeatViewController ..> FlightSearchController : getFlightDetails
-CustomerListViewController ..> CustomerManagementController : searchCustomers
-CustomerProfileViewController ..> CustomerManagementController : getCustomerProfile
-CustomerProfileViewController ..> BookingController : getReservation,\ncancelReservation
-CustomerFormViewController ..> CustomerManagementController : createCustomer,\nupdateCustomer
-ScheduleViewController ..> FlightSearchController : getSchedule
-ScheduleViewController ..> BookingController : listPassengers
+package "ui (session and navigation)" as session {
+  class SceneRouter {
+    + goTo(view : ViewId) : C
+    + startSession(user : User) : void
+    + refreshUser() : void
+    + logout() : void
+  }
+  class AppSession {
+    + requireUser() : User
+    + refreshUser(updated : User) : void
+    + startBookingFor(customer : Customer) : void
+    + stopBookingFor() : void
+    + bookingFor() : Optional<Customer>
+  }
+}
 
-LoginViewController ..> SceneRouter : startSession
-CustomerProfileViewController ..> AppSession : startBookingFor
-PaymentViewController ..> AppSession : bookingFor
+LoginViewController ..> AuthenticationController
+RegisterViewController ..> AuthenticationController
+AccountViewController ..> AuthenticationController
+AccountViewController ..> CustomerManagementController
+FlightSearchViewController ..> FlightSearchController
+FlightDetailsViewController ..> FlightSearchController
+PaymentViewController ..> BookingController
+MyTripsViewController ..> BookingController
+TripDetailsViewController ..> BookingController
+ChangeSeatViewController ..> BookingController
+ChangeSeatViewController ..> FlightSearchController
+CustomerListViewController ..> CustomerManagementController
+CustomerProfileViewController ..> CustomerManagementController
+CustomerProfileViewController ..> BookingController
+CustomerFormViewController ..> CustomerManagementController
+ScheduleViewController ..> FlightSearchController
+ScheduleViewController ..> BookingController
+ManageFlightsViewController ..> FlightManagementController
+FlightFormViewController ..> FlightManagementController
+RoutesViewController ..> FlightManagementController
+AircraftViewController ..> FlightManagementController
+
 SceneRouter --> "1" AppSession
 @enduml

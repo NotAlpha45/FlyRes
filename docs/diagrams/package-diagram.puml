@@ -45,6 +45,11 @@ package "Presentation layer (frontend module)" as PL {
     class CustomerProfileViewController
     class CustomerFormViewController
     class ScheduleViewController
+    class AccountViewController
+    class AircraftViewController
+    class RoutesViewController
+    class ManageFlightsViewController
+    class FlightFormViewController
     class AppShellViewController
   }
 }
@@ -59,6 +64,7 @@ package "Business logic layer (backend module)" as BL {
     class BookingController
     class PaymentController
     class CustomerManagementController
+    class FlightManagementController
     class RegistrationRequest
     class NewCustomerRequest
     class CreatedCustomer
@@ -81,7 +87,7 @@ package "Business logic layer (backend module)" as BL {
     class Seat
     class Reservation
     class Payment
-    class "Airport, Airline, Aircraft, Route,\nFlightSummary, FlightDetails, SearchCriteria,\nScheduleQuery, BookingRequest, ReservationSummary,\nPaymentRecord, PassengerEntry, CustomerProfile, …" as DomainRecords
+    class "Airport, Airline, Aircraft, Route,\nFlightSummary, FlightDetails, SearchCriteria,\nScheduleQuery, FlightRequest, FlightUpdate,\nAircraftRequest, AircraftOverview, RouteOverview,\nBookingRequest, ReservationSummary, PaymentRecord,\nPassengerEntry, CustomerProfile, …" as DomainRecords
   }
   package "com.flyres.common.*" as common {
     class "exception: ValidationException, NotFoundException,\nAccessDeniedException, BookingException,\nDataAccessException" as Exceptions
@@ -99,6 +105,8 @@ package "Data layer (backend module)" as DL {
     interface PaymentRepository
     interface AirportRepository
     interface AirlineRepository
+    interface AircraftRepository
+    interface RouteRepository
     class "NewUser, UserCredentials" as RepoRecords
   }
   package "com.flyres.data" as data {
@@ -106,7 +114,7 @@ package "Data layer (backend module)" as DL {
     class TransactionRunner
   }
   package "com.flyres.data.sqlite" as sqlite {
-    class "SqliteUserRepository, SqliteFlightRepository,\nSqliteSeatRepository, SqliteReservationRepository,\nSqlitePaymentRepository, SqliteAirportRepository,\nSqliteAirlineRepository" as SqliteRepos
+    class "SqliteUserRepository, SqliteFlightRepository,\nSqliteSeatRepository, SqliteReservationRepository,\nSqlitePaymentRepository, SqliteAirportRepository,\nSqliteAirlineRepository, SqliteAircraftRepository,\nSqliteRouteRepository" as SqliteRepos
   }
 }
 

@@ -12,6 +12,7 @@ class FlyResBackend <<facade>> {
   + booking() : BookingController
   + payments() : PaymentController
   + customers() : CustomerManagementController
+  + flightManagement() : FlightManagementController
   + close() : void
 }
 
@@ -19,6 +20,7 @@ package "control <<control>>" {
   class AuthenticationController <<control>> {
     + login(email, password) : User
     + registerCustomer(request : RegistrationRequest) : Customer
+    + changePassword(actor, currentPassword, newPassword, confirmPassword) : void
   }
   class FlightSearchController <<control>> {
     + listAirports(actor) : List<Airport>
@@ -49,6 +51,19 @@ package "control <<control>>" {
     + getCustomerProfile(actor, customerId) : CustomerProfile
     + createCustomer(actor, request : NewCustomerRequest) : CreatedCustomer
     + updateCustomer(actor, customerId, update : CustomerUpdate) : Customer
+    + updateOwnProfile(actor, update : CustomerUpdate) : Customer
+  }
+  class FlightManagementController <<control>> {
+    + listAircraft(actor) : List<AircraftOverview>
+    + listAirlines(actor) : List<Airline>
+    + addAircraft(actor, request : AircraftRequest) : Aircraft
+    + updateAircraft(actor, aircraftId, request : AircraftRequest) : Aircraft
+    + listRoutes(actor) : List<RouteOverview>
+    + listAirports(actor) : List<Airport>
+    + addRoute(actor, originCode, destinationCode, includeReturn) : List<Route>
+    + listFlights(actor, from, to, filter : FlightStatusFilter) : List<FlightSummary>
+    + createFlight(actor, request : FlightRequest) : Flight
+    + updateFlight(actor, flightId, update : FlightUpdate) : Flight
   }
   class Access <<utility>> {
     ~ {static} require(actor, action, allowed : Role...) : void
@@ -83,16 +98,23 @@ package "repository" {
     + existsByEmailExcluding(email, userId) : boolean
     + insert(user : NewUser) : User
     + updateProfile(userId, firstName, lastName, email, phone) : void
+    + updatePassword(userId, password : PasswordHash) : void
     + searchCustomers(query) : List<Customer>
   }
   interface FlightRepository <<repository>> {
     + search(originCode, destinationCode, from, toExclusive, airlineCode) : List<FlightSummary>
     + findById(id) : Optional<Flight>
     + findSchedule(fromInclusive, toExclusive, airlineCode, originCode) : List<FlightSummary>
+    + findAllForAdmin(fromInclusive, toExclusive, filter, now) : List<FlightSummary>
+    + existsByNumberAndDeparture(flightNumber, departure, excludeId) : boolean
+    + findOverlappingFlight(aircraftId, departure, arrival, excludeId) : Optional<Flight>
+    + insert(request : FlightRequest) : Flight
+    + update(id, update : FlightUpdate) : void
   }
   interface SeatRepository <<repository>> {
     + findByFlight(flightId) : List<SeatAvailability>
     + findById(seatId) : Optional<Seat>
+    + insertForFlight(flightId, seatRows, seatsPerRow) : int
   }
   interface ReservationRepository <<repository>> {
     + insert(reservation) : Reservation
@@ -116,7 +138,22 @@ package "repository" {
   }
   interface AirlineRepository <<repository>> {
     + findAll() : List<Airline>
+    + findById(id) : Optional<Airline>
     + findByCode(code) : Optional<Airline>
+  }
+  interface AircraftRepository <<repository>> {
+    + findAll(now) : List<AircraftOverview>
+    + findById(id) : Optional<Aircraft>
+    + existsByRegistration(registration, excludeId) : boolean
+    + hasFlights(aircraftId) : boolean
+    + insert(request : AircraftRequest) : Aircraft
+    + update(id, request : AircraftRequest) : Aircraft
+  }
+  interface RouteRepository <<repository>> {
+    + findAll(now) : List<RouteOverview>
+    + findById(id) : Optional<Route>
+    + exists(originAirportId, destinationAirportId) : boolean
+    + insert(originAirportId, destinationAirportId) : Route
   }
 }
 
@@ -141,6 +178,8 @@ package "data.sqlite" {
   class SqlitePaymentRepository
   class SqliteAirportRepository
   class SqliteAirlineRepository
+  class SqliteAircraftRepository
+  class SqliteRouteRepository
 }
 
 package "common.security" {
@@ -156,6 +195,7 @@ FlyResBackend *-- "1" FlightSearchController
 FlyResBackend *-- "1" BookingController
 FlyResBackend *-- "1" PaymentController
 FlyResBackend *-- "1" CustomerManagementController
+FlyResBackend *-- "1" FlightManagementController
 FlyResBackend --> "1" DatabaseManager
 
 ' ---------- Controls → repository interfaces (injected through constructors) ----------
@@ -178,6 +218,14 @@ CustomerManagementController --> "1" UserRepository
 CustomerManagementController --> "1" ReservationRepository
 CustomerManagementController --> "1" PaymentRepository
 CustomerManagementController --> "1" PasswordHasher
+FlightManagementController --> "1" AircraftRepository
+FlightManagementController --> "1" AirlineRepository
+FlightManagementController --> "1" RouteRepository
+FlightManagementController --> "1" AirportRepository
+FlightManagementController --> "1" FlightRepository
+FlightManagementController --> "1" SeatRepository
+FlightManagementController --> "1" TransactionRunner
+FlightManagementController ..> Access
 AuthenticationController ..> CustomerFields
 CustomerManagementController ..> CustomerFields
 AuthenticationController ..> Access
@@ -197,6 +245,8 @@ ReservationRepository <|.. SqliteReservationRepository
 PaymentRepository <|.. SqlitePaymentRepository
 AirportRepository <|.. SqliteAirportRepository
 AirlineRepository <|.. SqliteAirlineRepository
+AircraftRepository <|.. SqliteAircraftRepository
+RouteRepository <|.. SqliteRouteRepository
 TransactionRunner --> "1" DatabaseManager
 SqliteUserRepository --> "1" DatabaseManager
 SqliteFlightRepository --> "1" DatabaseManager

@@ -59,12 +59,22 @@ state LoggedIn {
     [*] --> AdminHome
     AdminHome --> ViewingFlightSchedule : Flight schedule
     ViewingFlightSchedule --> AdminHome
-    AdminHome --> ManagingFlights : flights, routes, aircraft,\npromotions (planned, FLY-17–22)
+    AdminHome --> ManagingFlights : Flights, Routes, Aircraft
     ManagingFlights --> AdminHome
+    AdminHome --> ManagingPromotions : promotions\n(planned, FLY-21)
+    ManagingPromotions --> AdminHome
   }
 }
 
 LoggedIn --> LoggedOut : Log out\n/ AppSession.logout
+
+note right of LoggedIn
+  Every role can open My account:
+  change the password; customers
+  also edit their own profile
+  (AppSession.refreshUser updates
+  the top bar).
+end note
 LoggedOut --> [*] : close window
 LoggedIn --> [*] : close window
 @enduml
