@@ -46,6 +46,12 @@ public enum ViewId {
     ACCOUNT("My account", "account/AccountView.fxml", true, Role.CUSTOMER, Role.AGENT, Role.ADMIN),
     COMPONENT_DEMO("Components", "demo/ComponentDemoView.fxml", true, Role.CUSTOMER, Role.AGENT, Role.ADMIN);
 
+    /** The system property that turns on development mode; {@code ./gradlew run} sets it, the release JAR doesn't. */
+    public static final String DEV_MODE_PROPERTY = "flyres.dev";
+
+    /** Screens for developers only, hidden from the sidebar outside development mode. */
+    private static final Set<ViewId> DEVELOPER_ONLY = EnumSet.of(COMPONENT_DEMO);
+
     private final String title;
     private final String fxml;
     private final boolean inShell;
@@ -70,10 +76,24 @@ public enum ViewId {
         return "/com/flyres/ui/fxml/" + fxml;
     }
 
-    /** The shell screens listed in the sidebar for {@code role}, in order. */
+    /**
+     * The shell screens listed in the sidebar for {@code role}, in order. Developer-only screens appear only in
+     * development runs ({@value #DEV_MODE_PROPERTY}{@code =true}, set by {@code ./gradlew run}).
+     */
     static List<ViewId> sidebarItems(Role role) {
+        return sidebarItems(role, isDevMode());
+    }
+
+    /** As {@link #sidebarItems(Role)}, with development mode given explicitly (for tests). */
+    static List<ViewId> sidebarItems(Role role, boolean devMode) {
         return Arrays.stream(values())
                 .filter(view -> view.inShell && view.roles.contains(role))
+                .filter(view -> devMode || !DEVELOPER_ONLY.contains(view))
                 .toList();
+    }
+
+    /** True when the app runs in development mode: {@code -Dflyres.dev=true}. */
+    static boolean isDevMode() {
+        return Boolean.getBoolean(DEV_MODE_PROPERTY);
     }
 }
