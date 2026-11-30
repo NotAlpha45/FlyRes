@@ -450,6 +450,24 @@
     -fx-pref-height: 240px;
 }
 
+/* ---------- Admin: aircraft (FLY-17) ---------- */
+
+.aircraft-table {
+    -fx-pref-height: 280px;
+}
+
+.aircraft-form {
+    -fx-max-width: 640px;
+}
+
+/* A neutral heads-up inside a form, e.g. "Layout changes apply to new flights only." */
+.form-note {
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-accent-fg;
+    -fx-background-radius: 8px;
+    -fx-padding: 8px 16px;
+}
+
 /* ---------- Payment form ---------- */
 
 .payment-form {
