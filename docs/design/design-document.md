@@ -57,7 +57,7 @@ FlyRes is built in three layers, using the boundary–control–entity (BCE) ste
 
 - **Presentation** (`com.flyres.ui.*`, frontend module): JavaFX screens. Each screen has an FXML file and a `*ViewController`, the `<<boundary>>`. A view controller reads the input, calls **one** control method, then shows the result or the error.
 - **Business logic** (`com.flyres.control`, `com.flyres.domain`, `com.flyres.FlyResBackend`, backend module):
-  - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`. Planned: `FlightManagementController`, `PromotionController`.
+  - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`, `FlightManagementController`. Planned: `PromotionController`.
   - `<<entity>>` domain classes.
   - The `FlyResBackend` facade, the UI's only entry point.
 - **Data** (`com.flyres.repository`, `com.flyres.data`, `com.flyres.data.sqlite`): repository interfaces, with SQLite implementations as the only place that holds SQL.
@@ -101,10 +101,13 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
    - create a new customer with a temporary password, shown once;
    - book, cancel and change seats on the customer's behalf.
 7. **Schedules.** Agents and administrators view upcoming flights in a date range, with each flight's load (booked / capacity) and passenger list.
-8. **Flight administration and promotions** *(planned; FLY-17 to FLY-20 for flights, routes and aircraft, FLY-21 and FLY-22 for promotions)*.
-   - Administrators add and update flights, routes and aircraft.
-   - Administrators archive outdated flights. Archiving cancels the flight's confirmed reservations and refunds them in one transaction.
-   - Administrators schedule monthly promotions. On a customer's first login of a month, FlyRes shows up to three of that month's promotions.
+8. **Flight administration.** Administrators manage the network:
+   - **Aircraft:** add an aircraft and edit its registration, model and seat layout. A layout change applies only to flights created afterwards, and the airline is fixed once the aircraft has flown.
+   - **Routes:** add one-way routes between seeded airports, optionally with the return route, in one transaction.
+   - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
+   - *Planned (FLY-20):* archive outdated flights. Archiving cancels the flight's confirmed reservations and refunds them in one transaction.
+9. **My account.** Any user changes their own password (current password required; a new hash and salt are stored). Customers also edit their own contact details, with the same rules as an agent's edit.
+10. **Promotions** *(planned; FLY-21, FLY-22)*. Administrators schedule monthly promotions. On a customer's first login of a month, FlyRes shows up to three of that month's promotions.
 
 The four activity diagrams below cover processes 1–4 with their error branches.
 
@@ -155,7 +158,7 @@ Error branches:
 
 ![Use-case diagram](../diagrams/out/use-case-diagram.svg)
 
-The diagram covers every requirement in spec §3.1–3.7. `User` generalises the three roles for Log in and Log out. The relationships are:
+The diagram covers every requirement in spec §3.1–3.7. `User` generalises the three roles for Log in, Log out and Manage my account. The relationships are:
 
 - **Book a flight** `<<include>>` **Select a seat** and **Make a payment**; **Make a payment** `<<include>>` **Record payment**.
 - **Cancel a reservation** and **Remove outdated flight** each `<<include>>` **Refund payment**.
@@ -168,6 +171,7 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Use case | Actors | Control method(s) | Status |
 | --- | --- | --- | --- |
 | Log in / Log out | All | `AuthenticationController.login`; `SceneRouter.logout` (UI) | Done (FLY-04) |
+| Manage my account | All (profile: Customer) | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | Done (FLY-26) |
 | Register an account | Customer | `AuthenticationController.registerCustomer` | Done (FLY-04) |
 | Search flights | Customer, Agent | `FlightSearchController.searchFlights` | Done (FLY-05) |
 | View flight details and seat map | Customer, Agent | `FlightSearchController.getFlightDetails` | Done (FLY-06) |
@@ -180,7 +184,9 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Edit customer details | Agent | `CustomerManagementController.updateCustomer` | Done (FLY-14) |
 | Manage booking for a customer | Agent | `BookingController.book`, `cancelReservation`, `changeSeat`, `listReservationsForCustomer` | Done (FLY-15) |
 | View flight schedules, View passenger list | Agent, Admin | `FlightSearchController.getSchedule`; `BookingController.listPassengers` | Done (FLY-16) |
-| Add flight, Update flight details, Manage routes, Manage aircraft | Admin | `FlightManagementController` | Planned (FLY-17–FLY-19) |
+| Manage aircraft | Admin | `FlightManagementController.listAircraft`, `addAircraft`, `updateAircraft` | Done (FLY-17) |
+| Manage routes | Admin | `FlightManagementController.listRoutes`, `addRoute` | Done (FLY-18) |
+| Add flight, Update flight details | Admin | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | Done (FLY-19) |
 | Remove outdated flight | Admin | `FlightManagementController.archiveFlight` | Planned (FLY-20) |
 | Manage promotions, Receive monthly promotions | Admin, Customer | `PromotionController` | Planned (FLY-21, FLY-22) |
 
@@ -330,7 +336,16 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 2. `PasswordHasher.verify` checks the PBKDF2 hash. For an unknown email a decoy hash is checked, so both failures take the same time.
 3. On success, `SceneRouter.startSession` builds the sidebar for the role.
 
-> Planned: *Remove outdated flight* (`FlightManagementController`, FLY-20) and *Show monthly promotions on login* (`PromotionController` with `RandomPromotionSelector`, FLY-22) are added as sequences 5 and 6 when those features are built.
+### 5.5 Sequence 5 — Add a flight with its seats
+
+![Sequence diagram: add a flight](../diagrams/out/sequence-add-flight.svg)
+
+1. `FlightFormViewController` turns the text it reads into values ("$199" into 19900 cents, "14:00" into a time) and reports unreadable text under its field without calling the control.
+2. `FlightManagementController.createFlight` checks the role, looks up the route and aircraft, and validates every field: the number pattern and airline prefix, a future departure, arrival after it within 20 hours, and the price range.
+3. Inside one `TransactionRunner` transaction it checks that the number doesn't already depart at that time and that the aircraft isn't flying another non-archived flight then (`FlightRepository.findOverlappingFlight`).
+4. It inserts the flight, then `SeatRepository.insertForFlight` generates one seat per position of the aircraft's layout. If the seats can't be created, the flight is rolled back too.
+
+> Planned: *Remove outdated flight* (`FlightManagementController.archiveFlight`, FLY-20) and *Show monthly promotions on login* (`PromotionController` with `RandomPromotionSelector`, FLY-22) are added as sequences 6 and 7 when those features are built.
 
 ---
 
@@ -346,6 +361,8 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 - **Logged in:** one sub-state per role.
   - A customer session starts with the monthly promotions check (planned, FLY-22).
   - An agent session can enter and leave the "booking for a customer" mode.
+  - An admin session manages flights, routes and aircraft; promotions are planned (FLY-21).
+  - Every role can open My account.
 - **Exit.**
 
 ### 6.2 Payment
@@ -395,6 +412,8 @@ The complete, feature-maintained map of every class, including UI components and
 ### 7.3 Boundaries
 
 ![Class diagram: boundaries](../diagrams/out/class-design-boundary.svg)
+
+Boundaries are grouped by feature package, and each arrow means "calls this control". The exact control method behind every screen is listed in the traceability table ([§9](#9-traceability)).
 
 ### 7.4 Design patterns
 
@@ -449,7 +468,11 @@ Each row follows one use case from the screen to the data.
 | Edit customer details | `CustomerFormViewController` | `CustomerManagementController.updateCustomer` | `Customer` (`CustomerUpdate`) | — | [0013](../adr/0013-agent-edit-customer.md) |
 | Manage booking for a customer | `CustomerProfileViewController`, `PaymentViewController` | `BookingController.book`, `cancelReservation`, `changeSeat`, `listReservationsForCustomer` | `Reservation`, `Payment`, `Customer` | System state (agent sub-state) | [0014](../adr/0014-agent-acts-for-customer.md) |
 | View schedules and passenger list | `ScheduleViewController` | `FlightSearchController.getSchedule`; `BookingController.listPassengers` | `FlightSummary`, `ScheduleQuery`, `PassengerEntry` | — | [0015](../adr/0015-flight-schedule.md) |
-| Manage flights, routes, aircraft; Remove outdated flight | *planned* | `FlightManagementController` | `Flight`, `Route`, `Aircraft` | *planned* | *planned* |
+| Manage aircraft | `AircraftViewController` | `FlightManagementController.listAircraft`, `listAirlines`, `addAircraft`, `updateAircraft` | `Aircraft`, `Airline` (`AircraftRequest`, `AircraftOverview`) | — | [0016](../adr/0016-admin-manage-aircraft.md) |
+| Manage routes | `RoutesViewController` | `FlightManagementController.listRoutes`, `listAirports`, `addRoute` | `Route`, `Airport` (`RouteOverview`) | — | [0017](../adr/0017-admin-manage-routes.md) |
+| Add flight, Update flight details | `ManageFlightsViewController`, `FlightFormViewController` | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | `Flight`, `Seat`, `Route`, `Aircraft` (`FlightRequest`, `FlightUpdate`, `FlightSummary`) | Sequence 5 | [0018](../adr/0018-admin-manage-flights.md) |
+| Manage my account | `AccountViewController` | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | `User`, `Customer` | System state | [0019](../adr/0019-my-account.md) |
+| Remove outdated flight | *planned* | `FlightManagementController.archiveFlight` | `Flight`, `Reservation`, `Payment` | *planned* | *planned* |
 | Manage / receive promotions | *planned* | `PromotionController` | `Promotion`, `PromotionDelivery` | *planned* | *planned* |
 
 ---
@@ -461,7 +484,7 @@ Each row follows one use case from the screen to the data.
 | **Usability** | One window. The sidebar shows only the screens for the user's role. Validation errors appear under the field they concern. Success is shown with a short toast. Every destructive action (cancel, archive) asks for confirmation and says exactly what will happen, e.g. "$329.00 will be refunded in full to the card ending 4242." Empty lists show an explanation instead of a blank table. One calm theme (AtlantaFX Primer Light) with an 8 px spacing scale. |
 | **Portability** | Pure Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation. A single runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`, and the Gradle wrapper fetches the JDK when needed. |
 | **Maintainability** | <ul><li>Three layers with BCE stereotypes, whose dependency rules are enforced on every build (`ArchitectureTest`).</li><li>The facade keeps the UI independent of the data layer.</li><li>Repository interfaces let controls be tested against an in-memory database.</li><li>One control class per major use case, so a feature has one obvious home.</li><li>Every feature has an ADR recording its decisions ([§11](#11-design-rationale-architecture-decision-records)).</li></ul> |
-| **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card or a failed refund leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>379 automated tests (JUnit 5) cover every control method's success and failure paths, the state machines, the repositories and the schema.</li></ul> |
+| **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card or a failed refund leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>472 automated tests (JUnit 5) cover every control method's success and failure paths, the state machines, the repositories and the schema.</li></ul> |
 | **Security** | <ul><li>Passwords: PBKDF2-HMAC-SHA512 with a per-user salt and 210,000 iterations.</li><li>The same login failure message for unknown email and wrong password, with equal timing.</li><li>Only the last 4 card digits are stored; the full number and CVV are never stored or logged.</li><li>Role checks in every control method (the UI hiding a button is only cosmetic).</li><li>Prepared statements only, never SQL built from strings.</li></ul> |
 | **Scalability** | The system is single-user by design (spec). Still, the layering allows growth without changing the business rules: the data layer could move to a server database by adding new `repository` implementations, and new payment methods or promotion strategies plug in as strategies. Searches run as single indexed SQL queries rather than loading all flights. |
 | **Testability** | `Clock` and `Random` are injected into anything that reads "now" or draws randomly, so tests are deterministic. Each test gets a fresh in-memory database (`DatabaseManager.forTesting()`). |
@@ -489,6 +512,10 @@ Each feature is documented by an ADR in `docs/adr/`, written when the feature is
 | [0013](../adr/0013-agent-edit-customer.md) | Agent: edit customer details |
 | [0014](../adr/0014-agent-acts-for-customer.md) | Agent: book, cancel and change seats on behalf of a customer |
 | [0015](../adr/0015-flight-schedule.md) | Flight schedule and passenger lists |
+| [0016](../adr/0016-admin-manage-aircraft.md) | Admin: manage aircraft |
+| [0017](../adr/0017-admin-manage-routes.md) | Admin: manage routes |
+| [0018](../adr/0018-admin-manage-flights.md) | Admin: add flights and update flight details |
+| [0019](../adr/0019-my-account.md) | My account: change password and edit own profile |
 
 ---
 
