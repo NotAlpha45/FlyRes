@@ -1,10 +1,12 @@
 package com.flyres.control;
 
 import static com.flyres.control.AuthenticationController.CONFIRM_PASSWORD;
+import static com.flyres.control.AuthenticationController.CURRENT_PASSWORD;
 import static com.flyres.control.AuthenticationController.EMAIL;
 import static com.flyres.control.AuthenticationController.FIRST_NAME;
 import static com.flyres.control.AuthenticationController.LAST_NAME;
 import static com.flyres.control.AuthenticationController.LOGIN_FAILED;
+import static com.flyres.control.AuthenticationController.NEW_PASSWORD;
 import static com.flyres.control.AuthenticationController.PASSWORD;
 import static com.flyres.control.AuthenticationController.PHONE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,7 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.flyres.common.exception.AccessDeniedException;
 import com.flyres.common.exception.ValidationException;
+import com.flyres.common.security.PasswordHash;
 import com.flyres.common.security.PasswordHasher;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.sqlite.SqliteUserRepository;
@@ -27,6 +31,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -178,6 +184,94 @@ class AuthenticationControllerTest {
                 request("N".repeat(51), "Khan", "nadia@example.com", null, "Fly#2026x", "Fly#2026x")));
 
         assertEquals(FIRST_NAME, e.getField());
+    }
+
+    // ---------- changePassword (FLY-26) ----------
+
+    @Test
+    void changePassword_valid_updatesHashAndSalt() {
+        User maya = authentication.login("maya@example.com", "Customer#2026");
+        PasswordHash before = users.findCredentialsByEmail("maya@example.com").orElseThrow().password();
+
+        authentication.changePassword(maya, "Customer#2026", "NewPass#2027", "NewPass#2027");
+
+        PasswordHash after = users.findCredentialsByEmail("maya@example.com").orElseThrow().password();
+        assertNotEquals(before.hash(), after.hash());
+        assertNotEquals(before.salt(), after.salt());
+        assertEquals(maya.getId(), authentication.login("maya@example.com", "NewPass#2027").getId());
+        ValidationException old = assertThrows(ValidationException.class,
+                () -> authentication.login("maya@example.com", "Customer#2026"));
+        assertEquals(LOGIN_FAILED, old.getMessage());
+    }
+
+    @Test
+    void changePassword_staff_canChangeTheirOwn() {
+        User agent = authentication.login("agent@flyres.ca", "Agent#2026");
+        User admin = authentication.login("admin@flyres.ca", "Admin#2026");
+
+        authentication.changePassword(agent, "Agent#2026", "Agent#2027", "Agent#2027");
+        authentication.changePassword(admin, "Admin#2026", "Admin#2027", "Admin#2027");
+
+        assertEquals(agent.getId(), authentication.login("agent@flyres.ca", "Agent#2027").getId());
+        assertEquals(admin.getId(), authentication.login("admin@flyres.ca", "Admin#2027").getId());
+    }
+
+    @Test
+    void changePassword_wrongCurrent_throwsValidationException() {
+        User maya = authentication.login("maya@example.com", "Customer#2026");
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> authentication.changePassword(maya, "Wrong#2026", "NewPass#2027", "NewPass#2027"));
+
+        assertEquals(Map.of(CURRENT_PASSWORD, "Your current password is incorrect."), e.getFieldErrors());
+        assertEquals(maya.getId(), authentication.login("maya@example.com", "Customer#2026").getId());
+    }
+
+    @Test
+    void changePassword_sameAsCurrent_throwsValidationException() {
+        User maya = authentication.login("maya@example.com", "Customer#2026");
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> authentication.changePassword(maya, "Customer#2026", "Customer#2026", "Customer#2026"));
+
+        assertEquals(Set.of(NEW_PASSWORD), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void changePassword_weak_throwsValidationException() {
+        User maya = authentication.login("maya@example.com", "Customer#2026");
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> authentication.changePassword(maya, "Customer#2026", "short", "short"));
+
+        assertEquals(Set.of(NEW_PASSWORD), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void changePassword_confirmationMismatch_throwsValidationException() {
+        User maya = authentication.login("maya@example.com", "Customer#2026");
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> authentication.changePassword(maya, "Customer#2026", "NewPass#2027", "NewPass#2028"));
+
+        assertEquals(Set.of(CONFIRM_PASSWORD), e.getFieldErrors().keySet());
+    }
+
+    @Test
+    void changePassword_everythingWrong_reportsEveryFieldAndKeepsPassword() {
+        User maya = authentication.login("maya@example.com", "Customer#2026");
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> authentication.changePassword(maya, "", "weak", "other"));
+
+        assertEquals(Set.of(CURRENT_PASSWORD, NEW_PASSWORD, CONFIRM_PASSWORD), e.getFieldErrors().keySet());
+        assertEquals(maya.getId(), authentication.login("maya@example.com", "Customer#2026").getId());
+    }
+
+    @Test
+    void changePassword_withoutUser_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class,
+                () -> authentication.changePassword(null, "Customer#2026", "NewPass#2027", "NewPass#2027"));
     }
 
     private static RegistrationRequest request(String first, String last, String email, String phone,

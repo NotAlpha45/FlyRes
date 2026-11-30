@@ -494,6 +494,16 @@
     -fx-padding: 8px 16px;
 }
 
+/* ---------- My account (FLY-26) ---------- */
+
+.account-card {
+    -fx-max-width: 640px;
+}
+
+.account-form {
+    -fx-spacing: 16px;
+}
+
 /* ---------- Payment form ---------- */
 
 .payment-form {

@@ -37,3 +37,4 @@ This folder is FlyRes's design log. Each record (ADR) explains **what a feature 
 | [0016](0016-admin-manage-aircraft.md) | Admin: manage aircraft | FLY-17 | Accepted |
 | [0017](0017-admin-manage-routes.md) | Admin: manage routes | FLY-18 | Accepted |
 | [0018](0018-admin-manage-flights.md) | Admin: add flights and update flight details | FLY-19 | Accepted |
+| [0019](0019-my-account.md) | My account: change password and edit own profile | FLY-26 | Accepted |

@@ -43,6 +43,7 @@ public enum ViewId {
     BOOKING_PAYMENT("Payment", "booking/PaymentView.fxml", true),
     /** Shown after a booking is confirmed; not listed in the sidebar. */
     BOOKING_CONFIRMATION("Booking confirmed", "booking/BookingConfirmationView.fxml", true),
+    ACCOUNT("My account", "account/AccountView.fxml", true, Role.CUSTOMER, Role.AGENT, Role.ADMIN),
     COMPONENT_DEMO("Components", "demo/ComponentDemoView.fxml", true, Role.CUSTOMER, Role.AGENT, Role.ADMIN);
 
     private final String title;

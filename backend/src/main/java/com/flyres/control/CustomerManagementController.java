@@ -115,6 +115,21 @@ public final class CustomerManagementController {
         Access.require(actor, "manage customers", Role.AGENT);
         Objects.requireNonNull(update, "update");
         requireCustomer(customerId);
+        return applyUpdate(customerId, update);
+    }
+
+    /**
+     * A customer edits their own name, email and phone (My account), with the same rules as an agent's edit.
+     * Returns the updated customer, e.g. to refresh the name shown in the top bar.
+     */
+    public Customer updateOwnProfile(User actor, CustomerUpdate update) {
+        Access.require(actor, "edit your profile", Role.CUSTOMER);
+        Objects.requireNonNull(update, "update");
+        return applyUpdate(actor.getId(), update);
+    }
+
+    /** Validates {@code update} for customer {@code customerId}, stores it and returns the customer as stored. */
+    private Customer applyUpdate(long customerId, CustomerUpdate update) {
         CustomerFields.check(update.firstName(), update.lastName(), update.email(), update.phone())
                 .throwIfAny();
 

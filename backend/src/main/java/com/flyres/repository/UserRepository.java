@@ -1,5 +1,6 @@
 package com.flyres.repository;
 
+import com.flyres.common.security.PasswordHash;
 import com.flyres.domain.user.Customer;
 import com.flyres.domain.user.User;
 import java.util.List;
@@ -28,6 +29,9 @@ public interface UserRepository {
      * role and creation time never change here.
      */
     void updateProfile(long userId, String firstName, String lastName, String email, String phone);
+
+    /** Replaces user {@code userId}'s password hash and salt. */
+    void updatePassword(long userId, PasswordHash password);
 
     /**
      * Customers (never staff) whose first name, last name, "first last", email or phone contains

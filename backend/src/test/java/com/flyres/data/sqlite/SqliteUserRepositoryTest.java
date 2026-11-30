@@ -234,6 +234,18 @@ class SqliteUserRepositoryTest {
         return customers.stream().map(User::getFullName).toList();
     }
 
+    @Test
+    void updatePassword_existingUser_replacesHashAndSaltOnly() {
+        User saved = repository.insert(newUser("new@example.com", "403-555-0100"));
+
+        repository.updatePassword(saved.getId(), new PasswordHash("newhash", "newsalt"));
+
+        UserCredentials credentials = repository.findCredentialsByEmail("new@example.com").orElseThrow();
+        assertEquals("newhash", credentials.password().hash());
+        assertEquals("newsalt", credentials.password().salt());
+        assertEquals(saved, credentials.user());
+    }
+
     private static NewUser person(Role role, String first, String last, String email, String phone) {
         return new NewUser(role, email, first, last, phone, HASH, CREATED);
     }

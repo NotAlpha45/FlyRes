@@ -391,6 +391,60 @@ class CustomerManagementControllerTest {
         assertEquals("Haddad", user(OMAR_ID).getLastName());
     }
 
+    // ---------- updateOwnProfile (FLY-26) ----------
+
+    @Test
+    void updateOwnProfile_customer_updates() {
+        Customer updated = customers.updateOwnProfile(user(MAYA_ID),
+                new CustomerUpdate(" Maya ", "Patel-Singh", "Maya.Patel@Example.com", "403-555-0177"));
+
+        assertEquals("Maya Patel-Singh", updated.getFullName());
+        assertEquals("maya.patel@example.com", updated.getEmail());
+        // The agent sees the new details in Maya's profile.
+        Customer seenByAgent = customers.getCustomerProfile(agent, MAYA_ID).customer();
+        assertEquals("403-555-0177", seenByAgent.getPhone().orElseThrow());
+        assertEquals("Maya Patel-Singh", seenByAgent.getFullName());
+    }
+
+    @Test
+    void updateOwnProfile_emailTakenByOther_throwsValidationException() {
+        ValidationException e = assertThrows(ValidationException.class, () -> customers.updateOwnProfile(
+                user(MAYA_ID), new CustomerUpdate("Maya", "Patel", "omar@example.com", null)));
+
+        assertEquals(Set.of(CustomerManagementController.EMAIL), e.getFieldErrors().keySet());
+        assertEquals("maya@example.com", user(MAYA_ID).getEmail());
+    }
+
+    @Test
+    void updateOwnProfile_blankPhone_clearsPhone() {
+        Customer updated = customers.updateOwnProfile(user(MAYA_ID),
+                new CustomerUpdate("Maya", "Patel", "maya@example.com", " "));
+
+        assertTrue(updated.getPhone().isEmpty());
+    }
+
+    @Test
+    void updateOwnProfile_asAgent_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> customers.updateOwnProfile(agent,
+                new CustomerUpdate("Jordan", "Lee", "agent@flyres.ca", null)));
+        assertThrows(AccessDeniedException.class, () -> customers.updateOwnProfile(user(ADMIN_ID),
+                new CustomerUpdate("Alex", "Morgan", "admin@flyres.ca", null)));
+        assertEquals("Jordan Lee", agent.getFullName());
+    }
+
+    @Test
+    void createdCustomer_canReplaceTheTemporaryPassword() {
+        CreatedCustomer created = customers.createCustomer(agent, sam());
+        AuthenticationController authentication = new AuthenticationController(users, hasher, now);
+        User sam = authentication.login("sam@example.com", created.temporaryPassword());
+
+        authentication.changePassword(sam, created.temporaryPassword(), "MyOwn#2027", "MyOwn#2027");
+
+        assertEquals(sam.getId(), authentication.login("sam@example.com", "MyOwn#2027").getId());
+        assertThrows(ValidationException.class,
+                () -> authentication.login("sam@example.com", created.temporaryPassword()));
+    }
+
     // ---------- temporaryPassword ----------
 
     @Test
