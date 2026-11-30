@@ -24,6 +24,7 @@ package "com.flyres.control" {
     + AuthenticationController(users : UserRepository, hasher : PasswordHasher, clock : Clock)
     + login(email : String, password : String) : User
     + registerCustomer(request : RegistrationRequest) : Customer
+    + changePassword(actor : User, currentPassword : String, newPassword : String, confirmPassword : String) : void
   }
   class RegistrationRequest <<record>> {
     firstName : String
@@ -88,6 +89,7 @@ package "com.flyres.control" {
     + getCustomerProfile(actor : User, customerId : long) : CustomerProfile
     + createCustomer(actor : User, request : NewCustomerRequest) : CreatedCustomer
     + updateCustomer(actor : User, customerId : long, update : CustomerUpdate) : Customer
+    + updateOwnProfile(actor : User, update : CustomerUpdate) : Customer
     ~ {static} temporaryPassword(random : Random) : String
   }
   class FlightManagementController <<control>> {
@@ -359,6 +361,7 @@ package "com.flyres.repository" {
     + existsByEmailExcluding(email : String, userId : long) : boolean
     + insert(user : NewUser) : User
     + updateProfile(userId : long, firstName : String, lastName : String, email : String, phone : String) : void
+    + updatePassword(userId : long, password : PasswordHash) : void
     + searchCustomers(query : String) : List<Customer>
   }
   interface AirportRepository {
@@ -514,6 +517,7 @@ package "com.flyres.ui" {
     + startBookingFor(customer : Customer) : void
     + stopBookingFor() : void
     + bookingFor() : Optional<Customer>
+    + refreshUser(updated : User) : void
   }
 }
 
@@ -522,6 +526,7 @@ package "com.flyres.ui.navigation" {
     + SceneRouter(stage : Stage, backend : FlyResBackend, session : AppSession)
     + goTo(view : ViewId) : C
     + startSession(user : User) : void
+    + refreshUser() : void
     + logout() : void
   }
   class ViewContext <<record>> {
@@ -655,6 +660,12 @@ package "com.flyres.ui.view.customers" {
   class CustomerFormViewController <<boundary>> {
     + CustomerFormViewController(context : ViewContext)
     + editCustomer(customer : Customer, returnQuery : String) : void
+  }
+}
+
+package "com.flyres.ui.view.account" {
+  class AccountViewController <<boundary>> {
+    + AccountViewController(context : ViewContext)
   }
 }
 
@@ -812,6 +823,15 @@ Flight "1" *-- "1..*" Seat : seats
 FlightSummary --> "1" Flight
 
 FlyResBackend --> CustomerManagementController
+' FLY-26: my account
+AccountViewController --> ViewContext
+AccountViewController --> FormValidator
+AccountViewController ..> AuthenticationController : changePassword
+AccountViewController ..> CustomerManagementController : updateOwnProfile
+AccountViewController ..> AppSession : refreshUser
+AccountViewController ..> SceneRouter : refreshUser
+AccountViewController ..> Toasts
+AuthenticationController ..> PasswordHash : creates
 ' FLY-17: flight management (aircraft)
 FlyResBackend --> FlightManagementController
 FlightManagementController --> AircraftRepository
