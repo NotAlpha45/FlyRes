@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Administrators: create a flight, or change a flight's schedule and price (FLY-19). -->
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.admin.FlightFormViewController"
+      styleClass="page">
+
+    <HBox styleClass="button-row">
+        <Button text="← Back to Flights" onAction="#onCancel" styleClass="flat"/>
+    </HBox>
+
+    <VBox styleClass="card,flight-form">
+        <VBox styleClass="auth-header">
+            <Label fx:id="formTitle" text="New flight" styleClass="card-title"/>
+            <Label fx:id="formHint" wrapText="true" styleClass="text-muted"
+                   text="Seats are generated from the aircraft's layout. Times are local airport time."/>
+            <Label fx:id="bookedNote" wrapText="true" styleClass="form-note" visible="false" managed="false"/>
+        </VBox>
+
+        <HBox styleClass="form-row">
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Flight number" styleClass="field-label"/>
+                <TextField fx:id="numberField" promptText="WS205"/>
+                <Label text="The airline's 2-character code and 1 to 4 digits." styleClass="field-hint"/>
+                <Label fx:id="numberError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Route" styleClass="field-label"/>
+                <ComboBox fx:id="routeBox" maxWidth="Infinity" promptText="Choose a route"/>
+                <Label fx:id="routeError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+        </HBox>
+
+        <VBox styleClass="form-field">
+            <Label text="Aircraft" styleClass="field-label"/>
+            <ComboBox fx:id="aircraftBox" maxWidth="Infinity" promptText="Choose an aircraft"/>
+            <Label fx:id="aircraftError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+
+        <HBox styleClass="form-row">
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Departs" styleClass="field-label"/>
+                <HBox styleClass="expiry-inputs">
+                    <DatePicker fx:id="departureDate" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                    <TextField fx:id="departureTime" promptText="14:00" styleClass="time-field"/>
+                </HBox>
+                <Label fx:id="departureError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Arrives" styleClass="field-label"/>
+                <HBox styleClass="expiry-inputs">
+                    <DatePicker fx:id="arrivalDate" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                    <TextField fx:id="arrivalTime" promptText="15:30" styleClass="time-field"/>
+                </HBox>
+                <Label fx:id="arrivalError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+        </HBox>
+
+        <VBox styleClass="form-field">
+            <Label text="Price (CAD)" styleClass="field-label"/>
+            <TextField fx:id="priceField" promptText="199.00" styleClass="price-field"/>
+            <Label text="One price for every seat. Changing it never changes what passengers already paid."
+                   styleClass="field-hint" wrapText="true"/>
+            <Label fx:id="priceError" styleClass="field-error" wrapText="true"/>
+        </VBox>
+
+        <HBox styleClass="button-row">
+            <Button fx:id="saveButton" text="Create flight" onAction="#onSave" defaultButton="true"
+                    styleClass="accent"/>
+            <Button text="Cancel" onAction="#onCancel" cancelButton="true"/>
+        </HBox>
+    </VBox>
+</VBox>
