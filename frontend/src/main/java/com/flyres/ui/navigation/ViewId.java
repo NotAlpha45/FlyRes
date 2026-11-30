@@ -24,6 +24,7 @@ public enum ViewId {
     CHANGE_SEAT("Change seat", "trips/ChangeSeatView.fxml", true),
     CUSTOMERS("Customers", "customers/CustomerListView.fxml", true, Role.AGENT),
     SCHEDULE("Flight schedule", "schedule/ScheduleView.fxml", true, Role.AGENT, Role.ADMIN),
+    ROUTES("Routes", "admin/RoutesView.fxml", true, Role.ADMIN),
     AIRCRAFT("Aircraft", "admin/AircraftView.fxml", true, Role.ADMIN),
     /** Opened from Customers; not listed in the sidebar. */
     CUSTOMER_PROFILE("Customer profile", "customers/CustomerProfileView.fxml", true),

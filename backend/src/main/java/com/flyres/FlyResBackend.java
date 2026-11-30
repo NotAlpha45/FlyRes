@@ -15,6 +15,7 @@ import com.flyres.data.sqlite.SqliteAirportRepository;
 import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqlitePaymentRepository;
 import com.flyres.data.sqlite.SqliteReservationRepository;
+import com.flyres.data.sqlite.SqliteRouteRepository;
 import com.flyres.data.sqlite.SqliteSeatRepository;
 import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.repository.AirlineRepository;
@@ -69,7 +70,7 @@ public final class FlyResBackend implements AutoCloseable {
         this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
                 new SecureRandom());
         this.flightManagement = new FlightManagementController(new SqliteAircraftRepository(database), airlines,
-                clock);
+                new SqliteRouteRepository(database), airports, new TransactionRunner(database), clock);
     }
 
     /** Builds the backend on the shared production database. */
@@ -102,7 +103,7 @@ public final class FlyResBackend implements AutoCloseable {
         return customers;
     }
 
-    /** Administrator flight management: the fleet of aircraft. */
+    /** Administrator flight management: the fleet of aircraft and the route network. */
     public FlightManagementController flightManagement() {
         return flightManagement;
     }

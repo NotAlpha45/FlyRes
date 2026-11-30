@@ -92,7 +92,11 @@ package "com.flyres.control" {
   }
   class FlightManagementController <<control>> {
     + {static} AIRCRAFT_NOT_FOUND : String
-    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, clock : Clock)
+    + {static} ROUTE_EXISTS : String
+    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, transactions : TransactionRunner, clock : Clock)
+    + listRoutes(actor : User) : List<RouteOverview>
+    + listAirports(actor : User) : List<Airport>
+    + addRoute(actor : User, originCode : String, destinationCode : String, includeReturn : boolean) : List<Route>
     + listAircraft(actor : User) : List<AircraftOverview>
     + listAirlines(actor : User) : List<Airline>
     + addAircraft(actor : User, request : AircraftRequest) : Aircraft
@@ -263,6 +267,9 @@ package "com.flyres.domain.flight" {
   class AircraftOverview <<record>> {
     upcomingFlightCount : int
   }
+  class RouteOverview <<record>> {
+    upcomingFlightCount : int
+  }
   class Seat <<entity>> <<record>> {
     id : long
     flightId : long
@@ -363,6 +370,12 @@ package "com.flyres.repository" {
     + findById(id : long) : Optional<Airline>
     + findByCode(code : String) : Optional<Airline>
   }
+  interface RouteRepository {
+    + findAll(now : LocalDateTime) : List<RouteOverview>
+    + findById(id : long) : Optional<Route>
+    + exists(originAirportId : long, destinationAirportId : long) : boolean
+    + insert(originAirportId : long, destinationAirportId : long) : Route
+  }
   interface AircraftRepository {
     + findAll(now : LocalDateTime) : List<AircraftOverview>
     + findById(id : long) : Optional<Aircraft>
@@ -437,6 +450,7 @@ package "com.flyres.data.sqlite" {
   class SqliteAirportRepository
   class SqliteAirlineRepository
   class SqliteAircraftRepository
+  class SqliteRouteRepository
   class SqliteFlightRepository
   class SqlitePaymentRepository
   class SqliteReservationRepository {
@@ -648,6 +662,9 @@ package "com.flyres.ui.view.admin" {
   class AircraftViewController <<boundary>> {
     + AircraftViewController(context : ViewContext)
   }
+  class RoutesViewController <<boundary>> {
+    + RoutesViewController(context : ViewContext)
+  }
 }
 
 package "com.flyres.ui.view.schedule" {
@@ -812,6 +829,19 @@ AircraftViewController --> ViewContext
 AircraftViewController --> FormValidator
 AircraftViewController ..> FlightManagementController : listAircraft, listAirlines,\naddAircraft, updateAircraft
 AircraftViewController ..> Toasts
+' FLY-18: flight management (routes)
+FlightManagementController --> RouteRepository
+FlightManagementController --> AirportRepository
+FlightManagementController --> TransactionRunner
+FlightManagementController ..> Route : creates
+RouteRepository <|.. SqliteRouteRepository
+SqliteRouteRepository --> DatabaseManager
+RouteRepository ..> RouteOverview : creates
+RouteOverview --> "1" Route
+RoutesViewController --> ViewContext
+RoutesViewController --> FormValidator
+RoutesViewController ..> FlightManagementController : listRoutes, listAirports,\naddRoute
+RoutesViewController ..> Toasts
 CustomerManagementController --> UserRepository
 CustomerManagementController --> ReservationRepository
 CustomerManagementController --> PaymentRepository
