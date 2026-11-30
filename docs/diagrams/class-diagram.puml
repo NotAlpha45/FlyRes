@@ -572,16 +572,29 @@ package "com.flyres.ui.navigation" {
     REGISTER
     HOME
     FLIGHT_SEARCH
-    FLIGHT_DETAILS
     MY_TRIPS
     TRIP_DETAILS
     CHANGE_SEAT
     CUSTOMERS
+    SCHEDULE
+    MANAGE_FLIGHTS
+    FLIGHT_FORM
+    FLIGHT_EDIT
+    ROUTES
+    AIRCRAFT
     CUSTOMER_PROFILE
+    CUSTOMER_FORM
+    CUSTOMER_EDIT
+    FLIGHT_DETAILS
     BOOKING_PAYMENT
     BOOKING_CONFIRMATION
+    ACCOUNT
     COMPONENT_DEMO
+    + {static} DEV_MODE_PROPERTY : String
     + title() : String
+    ~ {static} sidebarItems(role : Role) : List<ViewId>
+    ~ {static} sidebarItems(role : Role, devMode : boolean) : List<ViewId>
+    ~ {static} isDevMode() : boolean
   }
 }
 

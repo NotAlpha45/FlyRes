@@ -24,6 +24,12 @@ application {
     mainClass = "com.flyres.ui.Launcher"
 }
 
+// Development runs show developer-only screens such as Components (ViewId.DEV_MODE_PROPERTY).
+// The release JAR doesn't set it, so `java -jar FlyRes.jar` hides them; add -Dflyres.dev=true to show them.
+tasks.named<JavaExec>("run") {
+    systemProperty("flyres.dev", "true")
+}
+
 tasks.shadowJar {
     archiveFileName = "FlyRes.jar"
     // INCLUDE so every META-INF/services file reaches the merge transformer.
