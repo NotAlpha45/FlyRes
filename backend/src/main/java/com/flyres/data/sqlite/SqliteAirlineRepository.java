@@ -36,6 +36,21 @@ public final class SqliteAirlineRepository implements AirlineRepository {
     }
 
     @Override
+    public Optional<Airline> findById(long id) {
+        String sql = "SELECT id, iata_code, name FROM airlines WHERE id = ?";
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setLong(1, id);
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next()
+                        ? Optional.of(new Airline(row.getLong("id"), row.getString("iata_code"), row.getString("name")))
+                        : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not load airline " + id, e);
+        }
+    }
+
+    @Override
     public Optional<Airline> findByCode(String code) {
         String sql = "SELECT id, iata_code, name FROM airlines WHERE iata_code = ?";
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {

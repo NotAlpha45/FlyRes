@@ -4,10 +4,12 @@ import com.flyres.common.security.PasswordHasher;
 import com.flyres.control.AuthenticationController;
 import com.flyres.control.BookingController;
 import com.flyres.control.CustomerManagementController;
+import com.flyres.control.FlightManagementController;
 import com.flyres.control.FlightSearchController;
 import com.flyres.control.PaymentController;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.TransactionRunner;
+import com.flyres.data.sqlite.SqliteAircraftRepository;
 import com.flyres.data.sqlite.SqliteAirlineRepository;
 import com.flyres.data.sqlite.SqliteAirportRepository;
 import com.flyres.data.sqlite.SqliteFlightRepository;
@@ -39,6 +41,7 @@ public final class FlyResBackend implements AutoCloseable {
     private final PaymentController payments;
     private final BookingController booking;
     private final CustomerManagementController customers;
+    private final FlightManagementController flightManagement;
 
     /** Builds the backend on the given database with the system clock. */
     public FlyResBackend(DatabaseManager database) {
@@ -65,6 +68,8 @@ public final class FlyResBackend implements AutoCloseable {
                 new TransactionRunner(database), clock, new SecureRandom());
         this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
                 new SecureRandom());
+        this.flightManagement = new FlightManagementController(new SqliteAircraftRepository(database), airlines,
+                clock);
     }
 
     /** Builds the backend on the shared production database. */
@@ -92,9 +97,14 @@ public final class FlyResBackend implements AutoCloseable {
         return booking;
     }
 
-    /** Agent customer management: find, view and create customer profiles. */
+    /** Agent customer management: find, view, create and edit customer profiles. */
     public CustomerManagementController customers() {
         return customers;
+    }
+
+    /** Administrator flight management: the fleet of aircraft. */
+    public FlightManagementController flightManagement() {
+        return flightManagement;
     }
 
     /** Releases the database connection. */

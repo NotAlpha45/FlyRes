@@ -34,3 +34,4 @@ This folder is FlyRes's design log. Each record (ADR) explains **what a feature 
 | [0013](0013-agent-edit-customer.md) | Agent: edit customer details | FLY-14 | Accepted |
 | [0014](0014-agent-acts-for-customer.md) | Agent: book, cancel and change seats on behalf of a customer | FLY-15 | Accepted |
 | [0015](0015-flight-schedule.md) | Flight schedule and passenger lists | FLY-16 | Accepted |
+| [0016](0016-admin-manage-aircraft.md) | Admin: manage aircraft | FLY-17 | Accepted |

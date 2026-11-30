@@ -13,6 +13,7 @@ package "com.flyres" {
     + payments() : PaymentController
     + booking() : BookingController
     + customers() : CustomerManagementController
+    + flightManagement() : FlightManagementController
     + close() : void
   }
 }
@@ -88,6 +89,14 @@ package "com.flyres.control" {
     + createCustomer(actor : User, request : NewCustomerRequest) : CreatedCustomer
     + updateCustomer(actor : User, customerId : long, update : CustomerUpdate) : Customer
     ~ {static} temporaryPassword(random : Random) : String
+  }
+  class FlightManagementController <<control>> {
+    + {static} AIRCRAFT_NOT_FOUND : String
+    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, clock : Clock)
+    + listAircraft(actor : User) : List<AircraftOverview>
+    + listAirlines(actor : User) : List<Airline>
+    + addAircraft(actor : User, request : AircraftRequest) : Aircraft
+    + updateAircraft(actor : User, aircraftId : long, request : AircraftRequest) : Aircraft
   }
   class CustomerUpdate <<record>> {
     firstName : String
@@ -244,6 +253,16 @@ package "com.flyres.domain.flight" {
   class Route <<entity>> <<record>> {
     id : long
   }
+  class AircraftRequest <<record>> {
+    airlineId : long
+    registration : String
+    model : String
+    seatRows : int
+    seatsPerRow : int
+  }
+  class AircraftOverview <<record>> {
+    upcomingFlightCount : int
+  }
   class Seat <<entity>> <<record>> {
     id : long
     flightId : long
@@ -341,7 +360,16 @@ package "com.flyres.repository" {
   }
   interface AirlineRepository {
     + findAll() : List<Airline>
+    + findById(id : long) : Optional<Airline>
     + findByCode(code : String) : Optional<Airline>
+  }
+  interface AircraftRepository {
+    + findAll(now : LocalDateTime) : List<AircraftOverview>
+    + findById(id : long) : Optional<Aircraft>
+    + existsByRegistration(registration : String, excludeId : Long) : boolean
+    + hasFlights(aircraftId : long) : boolean
+    + insert(request : AircraftRequest) : Aircraft
+    + update(id : long, request : AircraftRequest) : Aircraft
   }
   interface PaymentRepository {
     + insert(reservationId : long, payment : Payment) : Payment
@@ -408,6 +436,7 @@ package "com.flyres.data.sqlite" {
   }
   class SqliteAirportRepository
   class SqliteAirlineRepository
+  class SqliteAircraftRepository
   class SqliteFlightRepository
   class SqlitePaymentRepository
   class SqliteReservationRepository {
@@ -615,6 +644,12 @@ package "com.flyres.ui.view.customers" {
   }
 }
 
+package "com.flyres.ui.view.admin" {
+  class AircraftViewController <<boundary>> {
+    + AircraftViewController(context : ViewContext)
+  }
+}
+
 package "com.flyres.ui.view.schedule" {
   class ScheduleViewController <<boundary>> {
     + ScheduleViewController(context : ViewContext)
@@ -760,6 +795,23 @@ Flight "1" *-- "1..*" Seat : seats
 FlightSummary --> "1" Flight
 
 FlyResBackend --> CustomerManagementController
+' FLY-17: flight management (aircraft)
+FlyResBackend --> FlightManagementController
+FlightManagementController --> AircraftRepository
+FlightManagementController --> AirlineRepository
+FlightManagementController ..> Access
+FlightManagementController ..> AircraftRequest
+FlightManagementController ..> ValidationErrors
+FlightManagementController ..> ValidationException : throws
+FlightManagementController ..> NotFoundException : throws
+AircraftRepository <|.. SqliteAircraftRepository
+SqliteAircraftRepository --> DatabaseManager
+AircraftRepository ..> AircraftOverview : creates
+AircraftOverview --> "1" Aircraft
+AircraftViewController --> ViewContext
+AircraftViewController --> FormValidator
+AircraftViewController ..> FlightManagementController : listAircraft, listAirlines,\naddAircraft, updateAircraft
+AircraftViewController ..> Toasts
 CustomerManagementController --> UserRepository
 CustomerManagementController --> ReservationRepository
 CustomerManagementController --> PaymentRepository
