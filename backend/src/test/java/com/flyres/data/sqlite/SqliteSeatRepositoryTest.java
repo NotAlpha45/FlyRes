@@ -33,6 +33,49 @@ class SqliteSeatRepositoryTest {
         database.close();
     }
 
+    // ---------- insertForFlight (FLY-19) ----------
+
+    /** A flight with no seats yet, on the fixture's WestJet aircraft (id 2). */
+    private long seatlessFlight() throws SQLException {
+        try (var statement = database.getConnection().createStatement()) {
+            statement.execute("""
+                    INSERT INTO flights (id, flight_number, route_id, aircraft_id, departure_time, arrival_time,
+                                         price_cents, status)
+                    VALUES (99, 'WS999', 1, 2, '2030-04-01T09:00', '2030-04-01T10:30', 15900, 'SCHEDULED')""");
+        }
+        return 99;
+    }
+
+    @Test
+    void insertForFlight_layout_createsOneSeatPerPositionLabelledLikeTheSeed() throws SQLException {
+        long flightId = seatlessFlight();
+
+        int created = seats.insertForFlight(flightId, 12, 10);
+
+        List<String> labels = seats.findByFlight(flightId).stream().map(s -> s.seat().label()).toList();
+        assertEquals(120, created);
+        assertEquals(120, labels.size());
+        assertEquals(List.of("1A", "1B", "1C", "1D", "1E", "1F", "1G", "1H", "1I", "1J", "2A"), labels.subList(0, 11));
+        assertEquals("12J", labels.get(119));
+        assertTrue(seats.findByFlight(flightId).stream().noneMatch(SeatAvailability::taken));
+    }
+
+    @Test
+    void insertForFlight_largestLayout_creates600Seats() throws SQLException {
+        long flightId = seatlessFlight();
+
+        assertEquals(600, seats.insertForFlight(flightId, 60, 10));
+        assertEquals("60J", seats.findByFlight(flightId).get(599).seat().label());
+    }
+
+    @Test
+    void insertForFlight_smallestLayout_createsOneSeat() throws SQLException {
+        long flightId = seatlessFlight();
+
+        assertEquals(1, seats.insertForFlight(flightId, 1, 1));
+        assertEquals("1A", seats.findByFlight(flightId).get(0).seat().label());
+    }
+
     private SeatAvailability seat(long flightId, String label) {
         return seats.findByFlight(flightId).stream()
                 .filter(s -> s.seat().label().equals(label)).findFirst().orElseThrow();

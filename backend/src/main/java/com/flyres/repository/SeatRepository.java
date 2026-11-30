@@ -13,4 +13,10 @@ public interface SeatRepository {
 
     /** The seat with this id. */
     Optional<Seat> findById(long seatId);
+
+    /**
+     * Generates one seat per position of a {@code seatRows × seatsPerRow} layout for a new flight, labelled
+     * {@code 1A, 1B, …} exactly like {@code seed.sql}; returns the number of seats created.
+     */
+    int insertForFlight(long flightId, int seatRows, int seatsPerRow);
 }
