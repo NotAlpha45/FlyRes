@@ -45,6 +45,7 @@ package "domain.flight" {
     - priceCents : long
     - status : FlightStatus
     + isDeparted(clock : Clock) : boolean
+    + isEditable(clock : Clock) : boolean
     + duration() : Duration
     + airline() : Airline
   }
@@ -84,6 +85,40 @@ package "domain.flight" {
   }
   class FlightSummary <<record>> {
     availableSeats : int
+    seatCount : int
+    + bookedSeats() : int
+  }
+  class FlightRequest <<record>> {
+    flightNumber : String
+    routeId : long
+    aircraftId : long
+    departure : LocalDateTime
+    arrival : LocalDateTime
+    priceCents : long
+  }
+  class FlightUpdate <<record>> {
+    departure : LocalDateTime
+    arrival : LocalDateTime
+    priceCents : long
+  }
+  enum FlightStatusFilter {
+    SCHEDULED
+    DEPARTED
+    ARCHIVED
+    ALL
+  }
+  class AircraftRequest <<record>> {
+    airlineId : long
+    registration : String
+    model : String
+    seatRows : int
+    seatsPerRow : int
+  }
+  class AircraftOverview <<record>> {
+    upcomingFlightCount : int
+  }
+  class RouteOverview <<record>> {
+    upcomingFlightCount : int
   }
   class FlightDetails <<record>> {
     seatRows : int
@@ -204,6 +239,8 @@ SeatAvailability --> "1" Seat
 FlightSummary --> "1" Flight
 FlightDetails --> "1" Flight
 FlightDetails o-- "*" SeatAvailability
+AircraftOverview --> "1" Aircraft
+RouteOverview --> "1" Route
 
 ' ---------- Bookings ----------
 Customer "1" -- "0..*" Reservation : books >
