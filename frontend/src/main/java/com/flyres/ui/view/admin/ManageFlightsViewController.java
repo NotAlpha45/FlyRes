@@ -4,11 +4,16 @@ import static com.flyres.control.FlightManagementController.FROM;
 import static com.flyres.control.FlightManagementController.TO;
 
 import com.flyres.common.exception.AccessDeniedException;
+import com.flyres.common.exception.BookingException;
+import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
+import com.flyres.domain.booking.ArchiveImpact;
 import com.flyres.domain.flight.Flight;
 import com.flyres.domain.flight.FlightStatus;
 import com.flyres.domain.flight.FlightStatusFilter;
 import com.flyres.domain.flight.FlightSummary;
+import com.flyres.ui.component.ConfirmDialog;
+import com.flyres.ui.component.Formats;
 import com.flyres.ui.component.FlightTable;
 import com.flyres.ui.component.FormValidator;
 import com.flyres.ui.component.Toasts;
@@ -94,6 +99,7 @@ public class ManageFlightsViewController {
         flightTable.addLoadColumn();
         flightTable.getColumns().add(statusColumn());
         flightTable.getColumns().add(editColumn());
+        flightTable.getColumns().add(removeColumn());
         flightTable.setEmptyMessage("No flights match these filters.");
 
         onShow();
@@ -171,6 +177,74 @@ public class ManageFlightsViewController {
                 Label badge = new Label(text);
                 badge.getStyleClass().addAll("status-badge", statusStyle(text));
                 setGraphic(badge);
+            }
+        });
+        return column;
+    }
+
+    private void remove(FlightSummary summary) {
+        Flight flight = summary.flight();
+        try {
+            ArchiveImpact impact = context.backend().flightManagement()
+                    .previewArchive(context.session().requireUser(), flight.getId());
+            String status = statusText(flight);
+            String message;
+            if ("Departed".equals(status)) {
+                message = "This flight has already departed. Removing it will archive the flight; existing trips and payments will not be changed.";
+            } else if (impact.reservationsToCancel() == 0) {
+                message = "No passengers are booked.";
+            } else {
+                String reservations = impact.reservationsToCancel() == 1
+                        ? "1 reservation will be" : impact.reservationsToCancel() + " reservations will be";
+                message = reservations + " cancelled and fully refunded ("
+                        + Formats.money(impact.refundTotalCents()) + "). This can't be undone.";
+            }
+            String title = "Remove " + flight.getFlightNumber() + " "
+                    + flight.getRoute().origin().code() + " → " + flight.getRoute().destination().code()
+                    + " on " + Formats.dateTime(flight.getDepartureTime()) + "?";
+            if (!ConfirmDialog.show(flightTable, title, message, "Remove flight")) {
+                return;
+            }
+
+            ArchiveImpact archived = context.backend().flightManagement()
+                    .archiveFlight(context.session().requireUser(), flight.getId());
+            if ("Departed".equals(status)) {
+                Toasts.success(flightTable, flight.getFlightNumber() + " removed. Existing trips unchanged.");
+            } else if (archived.reservationsToCancel() == 0) {
+                Toasts.success(flightTable, flight.getFlightNumber() + " removed.");
+            } else {
+                Toasts.success(flightTable, flight.getFlightNumber() + " removed. "
+                        + archived.reservationsToCancel() + " reservations refunded.");
+            }
+            onShow();
+        } catch (BookingException | NotFoundException | AccessDeniedException e) {
+            Toasts.error(flightTable, e.getMessage());
+        }
+    }
+
+    private TableColumn<FlightSummary, FlightSummary> removeColumn() {
+        TableColumn<FlightSummary, FlightSummary> column = new TableColumn<>("");
+        column.setMinWidth(96);
+        column.setSortable(false);
+        column.setReorderable(false);
+        column.getStyleClass().add("action-column");
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        column.setCellFactory(unused -> new TableCell<>() {
+            private final Button button = new Button("Remove");
+
+            {
+                button.getStyleClass().addAll("small", "danger");
+                button.setOnAction(event -> remove(getItem()));
+            }
+
+            @Override
+            protected void updateItem(FlightSummary item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || "Archived".equals(statusText(item.flight()))) {
+                    setGraphic(null);
+                } else {
+                    setGraphic(button);
+                }
             }
         });
         return column;

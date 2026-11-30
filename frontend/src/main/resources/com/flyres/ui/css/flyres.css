@@ -165,6 +165,11 @@
 
 /* ---------- Forms ---------- */
 
+.button.small.danger {
+    -fx-background-color: -color-danger-subtle;
+    -fx-text-fill: -color-danger-fg;
+}
+
 .form-field {
     -fx-spacing: 8px;
 }

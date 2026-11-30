@@ -180,6 +180,24 @@ public final class SqliteReservationRepository implements ReservationRepository 
     }
 
     @Override
+    public List<Reservation> findConfirmedByFlight(long flightId) {
+        String sql = RESERVATION_SELECT
+                + "WHERE s.flight_id = ? AND r.status = 'CONFIRMED' ORDER BY r.id";
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setLong(1, flightId);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<Reservation> found = new ArrayList<>();
+                while (rows.next()) {
+                    found.add(toReservation(rows));
+                }
+                return found;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not load confirmed reservations for flight " + flightId, e);
+        }
+    }
+
+    @Override
     public List<PassengerEntry> findPassengers(long flightId) {
         // CAST reads the leading row number of a label such as '12A', so row 2 sorts before row 10;
         // within a row the labels differ only by their letter.

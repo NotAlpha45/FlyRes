@@ -97,10 +97,12 @@ package "com.flyres.control" {
     + {static} ROUTE_EXISTS : String
     + {static} FLIGHT_NOT_FOUND : String
     + {static} FLIGHT_NOT_EDITABLE : String
-    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, flights : FlightRepository, seats : SeatRepository, transactions : TransactionRunner, clock : Clock)
+    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, flights : FlightRepository, seats : SeatRepository, reservations : ReservationRepository, payments : PaymentRepository, transactions : TransactionRunner, clock : Clock)
     + listFlights(actor : User, from : LocalDate, to : LocalDate, filter : FlightStatusFilter) : List<FlightSummary>
     + createFlight(actor : User, request : FlightRequest) : Flight
     + updateFlight(actor : User, flightId : long, update : FlightUpdate) : Flight
+    + previewArchive(actor : User, flightId : long) : ArchiveImpact
+    + archiveFlight(actor : User, flightId : long) : ArchiveImpact
     + listRoutes(actor : User) : List<RouteOverview>
     + listAirports(actor : User) : List<Airport>
     + addRoute(actor : User, originCode : String, destinationCode : String, includeReturn : boolean) : List<Route>
@@ -199,6 +201,10 @@ package "com.flyres.domain.booking" {
   }
   class ReservationDetails <<record>> {
     + paymentRecord() : Optional<Payment>
+  }
+  class ArchiveImpact <<record>> {
+    reservationsToCancel : int
+    refundTotalCents : long
   }
   class MyTrips <<record>> {
     + {static} of(summaries : List<ReservationSummary>) : MyTrips
@@ -304,6 +310,7 @@ package "com.flyres.domain.flight" {
     - priceCents : long
     + isDeparted(clock : Clock) : boolean
     + isEditable(clock : Clock) : boolean
+    + archive() : void
     + duration() : Duration
     + airline() : Airline
   }
@@ -429,6 +436,7 @@ package "com.flyres.repository" {
     + markCancelled(reservationId : long, at : LocalDateTime) : void
     + updateSeat(reservationId : long, newSeat : Seat) : void
     + findPassengers(flightId : long) : List<PassengerEntry>
+    + findConfirmedByFlight(flightId : long) : List<Reservation>
   }
   interface SeatRepository {
     + findByFlight(flightId : long) : List<SeatAvailability>
@@ -444,6 +452,7 @@ package "com.flyres.repository" {
     + findOverlappingFlight(aircraftId : long, departure : LocalDateTime, arrival : LocalDateTime, excludeId : Long) : Optional<Flight>
     + insert(request : FlightRequest) : Flight
     + update(id : long, update : FlightUpdate) : void
+    + markArchived(id : long) : void
   }
   class UserCredentials <<record>> {
     user : User
@@ -920,6 +929,9 @@ RoutesViewController ..> Toasts
 ' FLY-19: flight management (flights)
 FlightManagementController --> FlightRepository
 FlightManagementController --> SeatRepository
+FlightManagementController --> ReservationRepository
+FlightManagementController --> PaymentRepository
+FlightManagementController ..> ArchiveImpact : creates
 FlightManagementController ..> FlightRequest
 FlightManagementController ..> FlightUpdate
 FlightManagementController ..> FlightStatusFilter
@@ -928,7 +940,7 @@ FlightManagementController ..> Flight : creates
 ManageFlightsViewController --> ViewContext
 ManageFlightsViewController --> FlightTable : addLoadColumn
 ManageFlightsViewController --> FormValidator
-ManageFlightsViewController ..> FlightManagementController : listFlights
+ManageFlightsViewController ..> FlightManagementController : listFlights, previewArchive, archiveFlight
 ManageFlightsViewController ..> FlightFormViewController : New flight, Edit
 FlightFormViewController --> ViewContext
 FlightFormViewController --> FormValidator
