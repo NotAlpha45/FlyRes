@@ -10,6 +10,9 @@ public interface AirlineRepository {
     /** Every airline, sorted by name. */
     List<Airline> findAll();
 
+    /** The airline with this id. */
+    Optional<Airline> findById(long id);
+
     /** The airline with this IATA code (exact, upper-case). */
     Optional<Airline> findByCode(String code);
 }
