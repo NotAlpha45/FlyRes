@@ -150,6 +150,12 @@ Work happens on GitHub issues titled `FLY-nn`, grouped into milestones (see the 
 
 The **Components** screen in the sidebar shows every shared piece: cards, buttons, a table with its empty state, a form with inline errors, toasts and the confirm dialog. Copy from it when you build a new screen.
 
+It is a developer screen, so it only appears in development runs:
+
+- `./gradlew run` shows it. The run task sets the system property `flyres.dev=true`.
+- The release JAR (`java -jar frontend/build/libs/FlyRes.jar`) hides it for every role, so it never shows up in the demo.
+- To see it from the JAR anyway, run `java -Dflyres.dev=true -jar frontend/build/libs/FlyRes.jar`.
+
 | Need | Use |
 | --- | --- |
 | Success or error message | `Toasts.success(node, "Booking confirmed.")` or `Toasts.error(node, ...)` |
