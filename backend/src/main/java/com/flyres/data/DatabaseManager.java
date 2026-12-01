@@ -92,8 +92,32 @@ public final class DatabaseManager implements AutoCloseable {
                 deleteQuietly(file, e);
                 throw e;
             }
+        } else {
+            database.migratePromotionDiscounts();
         }
         return database;
+    }
+
+    /** Adds structured offer rules to databases created by earlier FlyRes versions. */
+    private void migratePromotionDiscounts() {
+        try (Statement statement = connection.createStatement()) {
+            boolean discount = false;
+            boolean origin = false;
+            boolean destination = false;
+            try (var columns = statement.executeQuery("PRAGMA table_info(promotions)")) {
+                while (columns.next()) {
+                    String name = columns.getString("name");
+                    discount |= "discount_percent".equals(name);
+                    origin |= "origin_code".equals(name);
+                    destination |= "destination_code".equals(name);
+                }
+            }
+            if (!discount) statement.execute("ALTER TABLE promotions ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0");
+            if (!origin) statement.execute("ALTER TABLE promotions ADD COLUMN origin_code TEXT");
+            if (!destination) statement.execute("ALTER TABLE promotions ADD COLUMN destination_code TEXT");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not upgrade the promotion rules in the FlyRes database", e);
+        }
     }
 
     /**

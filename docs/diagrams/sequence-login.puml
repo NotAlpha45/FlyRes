@@ -12,6 +12,8 @@ participant "UserFactory\n<<factory>>" as UF
 participant "PasswordHasher" as H
 participant "SceneRouter" as SR
 participant "AppSession" as S
+control "PromotionController" as PromotionController <<control>>
+boundary "OffersDialog" as OffersDialog <<boundary>>
 
 U -> V : enter email and password; Log in
 activate V
@@ -47,6 +49,13 @@ else both given
       SR -> S : login(user)
       SR -> SR : shell.setNavigation(\nViewId.sidebarItems(role))
       SR -> SR : goTo(HOME)
+      opt customer role
+        SR -> PromotionController : getPromotionsForLogin(user)
+        PromotionController --> SR : selected promotions
+        opt selected list not empty
+          SR -> OffersDialog : show selected promotions
+        end
+      end
       SR --> U : Home with the role's sidebar
       deactivate SR
     end
@@ -54,10 +63,4 @@ else both given
 end
 deactivate V
 
-note over V, A
-  Planned (FLY-22): for a CUSTOMER, Home calls
-  PromotionController.getPromotionsForLogin,
-  which picks up to 3 of the month's promotions
-  once per month (RandomPromotionSelector).
-end note
 @enduml

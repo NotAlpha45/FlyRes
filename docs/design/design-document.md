@@ -57,7 +57,7 @@ FlyRes is built in three layers, using the boundary–control–entity (BCE) ste
 
 - **Presentation** (`com.flyres.ui.*`, frontend module): JavaFX screens. Each screen has an FXML file and a `*ViewController`, the `<<boundary>>`. A view controller reads the input, calls **one** control method, then shows the result or the error.
 - **Business logic** (`com.flyres.control`, `com.flyres.domain`, `com.flyres.FlyResBackend`, backend module):
-  - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`, `FlightManagementController`. Planned: `PromotionController`.
+  - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`, `FlightManagementController` and `PromotionController`.
   - `<<entity>>` domain classes.
   - The `FlyResBackend` facade, the UI's only entry point.
 - **Data** (`com.flyres.repository`, `com.flyres.data`, `com.flyres.data.sqlite`): repository interfaces, with SQLite implementations as the only place that holds SQL.
@@ -188,7 +188,7 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Manage routes | Admin | `FlightManagementController.listRoutes`, `addRoute` | Done (FLY-18) |
 | Add flight, Update flight details | Admin | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | Done (FLY-19) |
 | Remove outdated flight | Admin | `FlightManagementController.archiveFlight` | Planned (FLY-20) |
-| Manage promotions, Receive monthly promotions | Admin, Customer | `PromotionController` | Manage promotions implemented (FLY-21); delivery is FLY-22 |
+| Manage promotions, Receive monthly promotions | Admin, Customer | `PromotionController` | Done (FLY-21, FLY-22) |
 
 ---
 
@@ -345,7 +345,7 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 3. Inside one `TransactionRunner` transaction it checks that the number doesn't already depart at that time and that the aircraft isn't flying another non-archived flight then (`FlightRepository.findOverlappingFlight`).
 4. It inserts the flight, then `SeatRepository.insertForFlight` generates one seat per position of the aircraft's layout. If the seats can't be created, the flight is rolled back too.
 
-> Planned: *Remove outdated flight* (`FlightManagementController.archiveFlight`, FLY-20) and *Show monthly promotions on login* (`PromotionController` with `RandomPromotionSelector`, FLY-22) are added as sequences 6 and 7 when those features are built.
+> *Show monthly promotions on login* is sequence 6 (FLY-22). *Remove outdated flight* (`FlightManagementController.archiveFlight`, FLY-20) remains to be added.
 
 ---
 
@@ -359,7 +359,7 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 - **Logged out:** login and registration.
 - **Authenticating.**
 - **Logged in:** one sub-state per role.
-  - A customer session starts with the monthly promotions check (planned, FLY-22).
+  - A customer session starts with the monthly promotions check (FLY-22).
   - An agent session can enter and leave the "booking for a customer" mode.
   - An admin session manages flights, routes, aircraft and promotions (FLY-21).
   - Every role can open My account.
@@ -423,7 +423,7 @@ Boundaries are grouped by feature package, and each arrow means "calls this cont
 | **Singleton** | `DatabaseManager.getInstance()` | One connection to the application database, with `PRAGMA foreign_keys = ON`. Tests use fresh in-memory databases (`forTesting()`). |
 | **Repository / DAO** | `repository.*Repository` interfaces, realised by `data.sqlite.Sqlite*Repository` | Controls depend on interfaces only (rule 3), and all SQL lives in one package (rule 5). |
 | **Factory** | `UserFactory.create(role, …)` | Builds a `Customer`, `FlightAgent` or `Administrator` from the `role` column of the single `users` table. |
-| **Strategy** | `PaymentMethod` ← `CardPayment`; planned: `PromotionSelectionStrategy` ← `RandomPromotionSelector` | `PaymentController` works with any payment method. Promotion selection will be swappable and testable with a seeded `Random`. |
+| **Strategy** | `PaymentMethod` ← `CardPayment`; `PromotionSelectionStrategy` ← `RandomPromotionSelector` | Payment methods and promotion selection are swappable; promotion selection is testable with a seeded `Random`. |
 | **State** | `Reservation`, `Payment` | Each status change is a method that checks the current state, so illegal transitions are impossible ([§6](#6-state-transition-diagrams)). |
 | **Unit of work** | `TransactionRunner.inTransaction` | Every multi-step write (booking, cancel, change seat, archive flight, promotion delivery) commits or rolls back as a whole. |
 
@@ -474,7 +474,7 @@ Each row follows one use case from the screen to the data.
 | Manage my account | `AccountViewController` | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | `User`, `Customer` | System state | [0019](../adr/0019-my-account.md) |
 | Remove outdated flight | *planned* | `FlightManagementController.archiveFlight` | `Flight`, `Reservation`, `Payment` | *planned* | *planned* |
 | Manage promotions | Implemented (FLY-21) | `PromotionController` | `Promotion`, `PromotionDelivery` | `PromotionRepository` | Admin Promotions screen |
-| Receive monthly promotions | Planned (FLY-22) | `PromotionController` | `PromotionDelivery` | `PromotionRepository` | Customer offers dialog |
+| Receive monthly promotions | Implemented (FLY-22) | `PromotionController` | `PromotionDelivery` | `PromotionRepository` | Customer offer dialog and Offers screen |
 
 ---
 

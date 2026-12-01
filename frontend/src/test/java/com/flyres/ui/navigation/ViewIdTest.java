@@ -44,6 +44,13 @@ class ViewIdTest {
     }
 
     @Test
+    void sidebarItems_offers_areCustomerOnly() {
+        assertTrue(ViewId.sidebarItems(Role.CUSTOMER, false).contains(ViewId.OFFERS));
+        assertFalse(ViewId.sidebarItems(Role.AGENT, false).contains(ViewId.OFFERS));
+        assertFalse(ViewId.sidebarItems(Role.ADMIN, false).contains(ViewId.OFFERS));
+    }
+
+    @Test
     void isDevMode_followsTheSystemProperty() {
         String before = System.getProperty(ViewId.DEV_MODE_PROPERTY);
         try {

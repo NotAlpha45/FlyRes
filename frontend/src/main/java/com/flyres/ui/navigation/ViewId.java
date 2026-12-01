@@ -18,6 +18,7 @@ public enum ViewId {
     HOME("Home", "home/HomeView.fxml", true, Role.CUSTOMER, Role.AGENT, Role.ADMIN),
     FLIGHT_SEARCH("Search flights", "search/FlightSearchView.fxml", true, Role.CUSTOMER, Role.AGENT),
     MY_TRIPS("My trips", "trips/MyTripsView.fxml", true, Role.CUSTOMER),
+    OFFERS("Offers", "offers/OffersView.fxml", true, Role.CUSTOMER),
     /** Opened from My trips; not listed in the sidebar. */
     TRIP_DETAILS("Trip details", "trips/TripDetailsView.fxml", true),
     /** Opened from Trip details; not listed in the sidebar. */

@@ -21,6 +21,7 @@ package "Presentation layer (frontend module)" as PL {
   }
   package "com.flyres.ui.component" as comp {
     class ConfirmDialog
+    class OffersDialog
     class ErrorReporter
     class FlightTable
     class FormValidator
@@ -49,6 +50,8 @@ package "Presentation layer (frontend module)" as PL {
     class AircraftViewController
     class RoutesViewController
     class ManageFlightsViewController
+    class PromotionsViewController
+    class OffersViewController
     class FlightFormViewController
     class AppShellViewController
   }
@@ -65,6 +68,7 @@ package "Business logic layer (backend module)" as BL {
     class PaymentController
     class CustomerManagementController
     class FlightManagementController
+    class PromotionController
     class RegistrationRequest
     class NewCustomerRequest
     class CreatedCustomer
@@ -76,6 +80,8 @@ package "Business logic layer (backend module)" as BL {
   package "com.flyres.control.strategy" as strategy {
     interface PaymentMethod
     class CardPayment
+    interface PromotionSelectionStrategy
+    class RandomPromotionSelector
   }
   package "com.flyres.domain.* <<entity>>" as domain {
     abstract class User
@@ -87,6 +93,11 @@ package "Business logic layer (backend module)" as BL {
     class Seat
     class Reservation
     class Payment
+    class Promotion
+    class PromotionDelivery
+    class PromotionStatus
+    class PromotionRequest
+    class PromotionOverview
     class "Airport, Airline, Aircraft, Route,\nFlightSummary, FlightDetails, SearchCriteria,\nScheduleQuery, FlightRequest, FlightUpdate,\nAircraftRequest, AircraftOverview, RouteOverview,\nBookingRequest, ReservationSummary, PaymentRecord,\nPassengerEntry, CustomerProfile, …" as DomainRecords
   }
   package "com.flyres.common.*" as common {
@@ -107,6 +118,7 @@ package "Data layer (backend module)" as DL {
     interface AirlineRepository
     interface AircraftRepository
     interface RouteRepository
+    interface PromotionRepository
     class "NewUser, UserCredentials" as RepoRecords
   }
   package "com.flyres.data" as data {
@@ -115,6 +127,7 @@ package "Data layer (backend module)" as DL {
   }
   package "com.flyres.data.sqlite" as sqlite {
     class "SqliteUserRepository, SqliteFlightRepository,\nSqliteSeatRepository, SqliteReservationRepository,\nSqlitePaymentRepository, SqliteAirportRepository,\nSqliteAirlineRepository, SqliteAircraftRepository,\nSqliteRouteRepository" as SqliteRepos
+    class SqlitePromotionRepository
   }
 }
 

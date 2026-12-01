@@ -113,11 +113,15 @@ package "com.flyres.control" {
     + updateAircraft(actor : User, aircraftId : long, request : AircraftRequest) : Aircraft
   }
   class PromotionController <<control>> {
-    + PromotionController(promotions : PromotionRepository, transactions : TransactionRunner, clock : Clock, random : Random)
+    + PromotionController(promotions : PromotionRepository, transactions : TransactionRunner, clock : Clock, selector : PromotionSelectionStrategy)
     + listPromotions(actor : User, month : YearMonth) : List<PromotionOverview>
     + createPromotion(actor : User, request : PromotionRequest) : Promotion
     + updatePromotion(actor : User, id : long, request : PromotionRequest) : Promotion
     + archivePromotion(actor : User, id : long) : void
+    + getPromotionsForLogin(actor : User) : List<Promotion>
+    + listMyPromotions(actor : User) : List<Promotion>
+    + getPromotionsForLogin(actor : User) : List<Promotion>
+    + listMyPromotions(actor : User) : List<Promotion>
   }
   class CustomerUpdate <<record>> {
     firstName : String
@@ -142,6 +146,13 @@ package "com.flyres.control" {
 }
 
 package "com.flyres.control.strategy" {
+  interface PromotionSelectionStrategy <<strategy>> {
+    + select(candidates : List<Promotion>, max : int) : List<Promotion>
+  }
+  class RandomPromotionSelector {
+    + RandomPromotionSelector(random : Random)
+    + select(candidates : List<Promotion>, max : int) : List<Promotion>
+  }
   interface PaymentMethod <<strategy>> {
     + validate(clock : Clock) : ValidationErrors
     + authorize(amountCents : long) : boolean
@@ -497,11 +508,15 @@ package "com.flyres.repository" {
   }
   interface PromotionRepository {
     + findAll(month : YearMonth) : List<Promotion>
+    + findScheduledForMonth(month : YearMonth) : List<Promotion>
     + findById(id : long) : Optional<Promotion>
     + insert(promotion : Promotion) : Promotion
     + update(id : long, request : PromotionRequest) : void
     + markArchived(id : long) : void
     + countDeliveries(promotionId : long) : int
+    + existsForCustomerAndMonth(customerId : long, month : YearMonth) : boolean
+    + insert(delivery : PromotionDelivery) : PromotionDelivery
+    + findDeliveredPromotions(customerId : long, month : YearMonth) : List<Promotion>
   }
   class UserCredentials <<record>> {
     user : User
@@ -632,6 +647,7 @@ package "com.flyres.ui.navigation" {
     HOME
     FLIGHT_SEARCH
     MY_TRIPS
+    OFFERS
     TRIP_DETAILS
     CHANGE_SEAT
     CUSTOMERS
@@ -671,6 +687,9 @@ package "com.flyres.ui.component" {
   }
   class ConfirmDialog <<utility>> {
     + {static} show(owner : Node, title : String, message : String, confirmLabel : String) : boolean
+  }
+  class OffersDialog <<utility>> {
+    + {static} show(owner : Node, offers : List<Promotion>) : void
   }
   class FormValidator {
     + field(name : String, input : Control, errorLabel : Label) : FormValidator
@@ -793,6 +812,12 @@ package "com.flyres.ui.view.admin" {
     + FlightFormViewController(context : ViewContext)
     + newFlight(from : LocalDate, to : LocalDate, status : FlightStatusFilter) : void
     + editFlight(summary : FlightSummary, from : LocalDate, to : LocalDate, status : FlightStatusFilter) : void
+  }
+}
+
+package "com.flyres.ui.view.offers" {
+  class OffersViewController <<boundary>> {
+    + OffersViewController(context : ViewContext)
   }
 }
 
@@ -1005,18 +1030,27 @@ FlightFormViewController ..> Toasts
 FlyResBackend ..> PromotionController : creates
 PromotionController --> PromotionRepository
 PromotionController --> TransactionRunner
+PromotionController --> PromotionSelectionStrategy
 PromotionController ..> Promotion : creates
 PromotionController ..> PromotionOverview : creates
 PromotionController ..> PromotionRequest
+PromotionController ..> PromotionDelivery
 PromotionRepository <|.. SqlitePromotionRepository
 SqlitePromotionRepository --> DatabaseManager
 PromotionOverview --> "1" Promotion
 Promotion --> PromotionStatus
 PromotionDelivery --> "1" Promotion
+PromotionSelectionStrategy <|.. RandomPromotionSelector
 PromotionsViewController --> ViewContext
 PromotionsViewController --> FormValidator
 PromotionsViewController ..> PromotionController : listPromotions, createPromotion,\nupdatePromotion, archivePromotion
 PromotionsViewController ..> Toasts
+' FLY-22: customer monthly offers
+OffersViewController --> ViewContext
+OffersViewController ..> PromotionController : listMyPromotions
+OffersDialog ..> Promotion
+SceneRouter ..> PromotionController : getPromotionsForLogin
+SceneRouter ..> OffersDialog : displays once after login
 CustomerManagementController --> UserRepository
 CustomerManagementController --> ReservationRepository
 CustomerManagementController --> PaymentRepository
