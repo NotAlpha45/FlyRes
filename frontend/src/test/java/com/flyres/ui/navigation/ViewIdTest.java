@@ -40,7 +40,7 @@ class ViewIdTest {
     @Test
     void sidebarItems_admin_releaseSidebar() {
         assertEquals(List.of(ViewId.HOME, ViewId.SCHEDULE, ViewId.MANAGE_FLIGHTS, ViewId.ROUTES, ViewId.AIRCRAFT,
-                ViewId.ACCOUNT), ViewId.sidebarItems(Role.ADMIN, false));
+                ViewId.PROMOTIONS, ViewId.ACCOUNT), ViewId.sidebarItems(Role.ADMIN, false));
     }
 
     @Test

@@ -14,6 +14,7 @@ package "com.flyres" {
     + booking() : BookingController
     + customers() : CustomerManagementController
     + flightManagement() : FlightManagementController
+    + promotions() : PromotionController
     + close() : void
   }
 }
@@ -110,6 +111,13 @@ package "com.flyres.control" {
     + listAirlines(actor : User) : List<Airline>
     + addAircraft(actor : User, request : AircraftRequest) : Aircraft
     + updateAircraft(actor : User, aircraftId : long, request : AircraftRequest) : Aircraft
+  }
+  class PromotionController <<control>> {
+    + PromotionController(promotions : PromotionRepository, transactions : TransactionRunner, clock : Clock, random : Random)
+    + listPromotions(actor : User, month : YearMonth) : List<PromotionOverview>
+    + createPromotion(actor : User, request : PromotionRequest) : Promotion
+    + updatePromotion(actor : User, id : long, request : PromotionRequest) : Promotion
+    + archivePromotion(actor : User, id : long) : void
   }
   class CustomerUpdate <<record>> {
     firstName : String
@@ -387,6 +395,39 @@ package "com.flyres.domain.user" {
   }
 }
 
+package "com.flyres.domain.promotion" {
+  class Promotion <<entity>> {
+    - id : long
+    - title : String
+    - description : String
+    - targetMonth : YearMonth
+    - status : PromotionStatus
+    - createdAt : LocalDateTime
+    + archive() : void
+    + withDetails(title : String, description : String, targetMonth : YearMonth) : Promotion
+  }
+  enum PromotionStatus <<entity>> {
+    SCHEDULED
+    ARCHIVED
+  }
+  class PromotionDelivery <<entity>> {
+    - id : long
+    promotionId : long
+    customerId : long
+    deliveryMonth : YearMonth
+    deliveredAt : LocalDateTime
+  }
+  class PromotionRequest <<record>> {
+    title : String
+    description : String
+    targetMonth : YearMonth
+  }
+  class PromotionOverview <<record>> {
+    promotion : Promotion
+    deliveryCount : int
+  }
+}
+
 package "com.flyres.repository" {
   interface UserRepository {
     + findById(id : long) : Optional<User>
@@ -454,6 +495,14 @@ package "com.flyres.repository" {
     + update(id : long, update : FlightUpdate) : void
     + markArchived(id : long) : void
   }
+  interface PromotionRepository {
+    + findAll(month : YearMonth) : List<Promotion>
+    + findById(id : long) : Optional<Promotion>
+    + insert(promotion : Promotion) : Promotion
+    + update(id : long, request : PromotionRequest) : void
+    + markArchived(id : long) : void
+    + countDeliveries(promotionId : long) : int
+  }
   class UserCredentials <<record>> {
     user : User
     password : PasswordHash
@@ -498,6 +547,7 @@ package "com.flyres.data.sqlite" {
   class SqliteRouteRepository
   class SqliteFlightRepository
   class SqlitePaymentRepository
+  class SqlitePromotionRepository
   class SqliteReservationRepository {
     + SqliteReservationRepository(database : DatabaseManager, flights : FlightRepository)
   }
@@ -591,6 +641,7 @@ package "com.flyres.ui.navigation" {
     FLIGHT_EDIT
     ROUTES
     AIRCRAFT
+    PROMOTIONS
     CUSTOMER_PROFILE
     CUSTOMER_FORM
     CUSTOMER_EDIT
@@ -734,6 +785,9 @@ package "com.flyres.ui.view.admin" {
   class ManageFlightsViewController <<boundary>> {
     + ManageFlightsViewController(context : ViewContext)
     + restore(from : LocalDate, to : LocalDate, status : FlightStatusFilter) : void
+  }
+  class PromotionsViewController <<boundary>> {
+    + PromotionsViewController(context : ViewContext)
   }
   class FlightFormViewController <<boundary>> {
     + FlightFormViewController(context : ViewContext)
@@ -947,6 +1001,22 @@ FlightFormViewController --> FormValidator
 FlightFormViewController ..> FlightManagementController : listRoutes, listAircraft,\ncreateFlight, updateFlight
 FlightFormViewController ..> ManageFlightsViewController : restore
 FlightFormViewController ..> Toasts
+' FLY-21: promotion management
+FlyResBackend ..> PromotionController : creates
+PromotionController --> PromotionRepository
+PromotionController --> TransactionRunner
+PromotionController ..> Promotion : creates
+PromotionController ..> PromotionOverview : creates
+PromotionController ..> PromotionRequest
+PromotionRepository <|.. SqlitePromotionRepository
+SqlitePromotionRepository --> DatabaseManager
+PromotionOverview --> "1" Promotion
+Promotion --> PromotionStatus
+PromotionDelivery --> "1" Promotion
+PromotionsViewController --> ViewContext
+PromotionsViewController --> FormValidator
+PromotionsViewController ..> PromotionController : listPromotions, createPromotion,\nupdatePromotion, archivePromotion
+PromotionsViewController ..> Toasts
 CustomerManagementController --> UserRepository
 CustomerManagementController --> ReservationRepository
 CustomerManagementController --> PaymentRepository
