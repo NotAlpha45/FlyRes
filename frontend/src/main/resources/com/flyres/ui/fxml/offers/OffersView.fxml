@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.offers.OffersViewController"
+      styleClass="page">
+    <VBox styleClass="card">
+        <Label text="This month's offers" styleClass="card-title"/>
+        <VBox fx:id="offersList" styleClass="offer-cards"/>
+    </VBox>
+</VBox>

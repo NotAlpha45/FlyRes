@@ -11,6 +11,7 @@ import com.flyres.domain.flight.Airline;
 import com.flyres.domain.flight.Airport;
 import com.flyres.domain.flight.FlightSummary;
 import com.flyres.domain.flight.SearchCriteria;
+import com.flyres.domain.promotion.Promotion;
 import com.flyres.domain.user.User;
 import com.flyres.ui.component.FlightTable;
 import com.flyres.ui.component.FormValidator;
@@ -116,6 +117,19 @@ public class FlightSearchViewController {
         airlineBox.setValue(airlineBox.getItems().stream()
                 .filter(airline -> airline.code().equals(criteria.airlineCode() == null ? "" : criteria.airlineCode()))
                 .findFirst().orElse(ALL_AIRLINES));
+        onSearch();
+    }
+
+    /** Populates the offer's airport pair and immediately shows matching upcoming flights. */
+    public void searchForPromotion(Promotion promotion) {
+        if (promotion.getOriginCode() == null || promotion.getDestinationCode() == null) return;
+        Airport origin = findAirport(promotion.getOriginCode());
+        Airport destination = findAirport(promotion.getDestinationCode());
+        if (origin == null || destination == null) return;
+        originBox.setValue(origin);
+        destinationBox.setValue(destination);
+        datePicker.setValue(null);
+        airlineBox.setValue(ALL_AIRLINES);
         onSearch();
     }
 

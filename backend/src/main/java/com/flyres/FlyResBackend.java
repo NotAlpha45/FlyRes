@@ -8,6 +8,7 @@ import com.flyres.control.FlightManagementController;
 import com.flyres.control.FlightSearchController;
 import com.flyres.control.PaymentController;
 import com.flyres.control.PromotionController;
+import com.flyres.control.strategy.RandomPromotionSelector;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.TransactionRunner;
 import com.flyres.data.sqlite.SqliteAircraftRepository;
@@ -69,16 +70,16 @@ public final class FlyResBackend implements AutoCloseable {
         PaymentRepository paymentRecords = new SqlitePaymentRepository(database);
         this.payments = new PaymentController(paymentRecords, clock);
         ReservationRepository reservations = new SqliteReservationRepository(database, flights);
+        PromotionRepository promotionRepository = new SqlitePromotionRepository(database);
         this.booking = new BookingController(reservations, seats, flights, users, payments,
-                new TransactionRunner(database), clock, new SecureRandom());
+                new TransactionRunner(database), clock, new SecureRandom(), promotionRepository);
         this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
                 new SecureRandom());
         this.flightManagement = new FlightManagementController(new SqliteAircraftRepository(database), airlines,
                 new SqliteRouteRepository(database), airports, flights, seats, reservations, payments,
                 new TransactionRunner(database), clock);
-        PromotionRepository promotionRepository = new SqlitePromotionRepository(database);
         this.promotions = new PromotionController(promotionRepository, new TransactionRunner(database), clock,
-                new SecureRandom());
+                new RandomPromotionSelector(new SecureRandom()));
     }
 
     /** Builds the backend on the shared production database. */

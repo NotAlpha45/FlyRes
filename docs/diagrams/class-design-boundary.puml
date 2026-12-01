@@ -41,6 +41,13 @@ package "ui.view.admin" as admin {
   class FlightFormViewController <<boundary>>
   class RoutesViewController <<boundary>>
   class AircraftViewController <<boundary>>
+  class PromotionsViewController <<boundary>>
+}
+package "ui.view.offers" as offers {
+  class OffersViewController <<boundary>>
+}
+package "ui.component" as components {
+  class OffersDialog <<utility>>
 }
 
 package "control" {
@@ -49,6 +56,7 @@ package "control" {
   class BookingController <<control>>
   class CustomerManagementController <<control>>
   class FlightManagementController <<control>>
+  class PromotionController <<control>>
 }
 
 package "ui (session and navigation)" as session {
@@ -88,6 +96,10 @@ ManageFlightsViewController ..> FlightManagementController
 FlightFormViewController ..> FlightManagementController
 RoutesViewController ..> FlightManagementController
 AircraftViewController ..> FlightManagementController
+PromotionsViewController ..> PromotionController
+OffersViewController ..> PromotionController
+SceneRouter ..> PromotionController : customer login
+SceneRouter ..> OffersDialog : displays selected offers
 
 SceneRouter --> "1" AppSession
 @enduml

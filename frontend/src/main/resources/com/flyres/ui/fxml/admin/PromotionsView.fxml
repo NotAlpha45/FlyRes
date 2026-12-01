@@ -38,6 +38,25 @@
             <Label fx:id="descriptionError" styleClass="field-error" wrapText="true"/>
             <Label fx:id="currentMonthNote" wrapText="true" styleClass="text-muted"/>
         </VBox>
+        <HBox styleClass="form-row,search-form">
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Discount (%)" styleClass="field-label"/>
+                <TextField fx:id="discountField" promptText="0 for informational offer"/>
+                <Label fx:id="discountError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Origin airport (optional)" styleClass="field-label"/>
+                <TextField fx:id="originCodeField" promptText="YYC"/>
+                <Label fx:id="originCodeError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="form-field" HBox.hgrow="ALWAYS">
+                <Label text="Destination airport (optional)" styleClass="field-label"/>
+                <TextField fx:id="destinationCodeField" promptText="YVR"/>
+                <Label fx:id="destinationCodeError" styleClass="field-error" wrapText="true"/>
+            </VBox>
+        </HBox>
+        <Label text="Route rules work in either direction. Leave both airport codes blank to apply the discount to any route."
+               wrapText="true" styleClass="text-muted"/>
         <HBox styleClass="button-row">
             <Button fx:id="saveButton" text="Create promotion" onAction="#onSave" styleClass="accent"/>
             <Button fx:id="cancelButton" text="Cancel" onAction="#onCancelForm" styleClass="flat"/>

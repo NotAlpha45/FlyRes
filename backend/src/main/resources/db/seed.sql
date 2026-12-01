@@ -90,13 +90,22 @@ INSERT INTO payments (id, reservation_id, cardholder_name, card_last4, amount_ce
     (3, 3, 'Omar Haddad', '1881', 32900, 'COMPLETED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-6 days'),  NULL),
     (4, 4, 'Omar Haddad', '1881', 21900, 'REFUNDED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-10 days'), strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-1 days'));
 
--- Four promotions this month, so each customer gets a random three. Two next month, one archived.
+-- Informational promotions are scheduled after this month; three structured test discounts are active now.
 -- No deliveries are seeded: each customer's first login of the month picks their set.
 INSERT INTO promotions (id, title, description, target_month, status, created_at) VALUES
-    (1, 'Rockies weekend getaway', 'Save 15% on return flights between Calgary and Vancouver booked this month.', strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
-    (2, 'Fly east for less',       'Lower fares on Toronto and Montréal departures all month long.',               strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
-    (3, 'Early bird Tuesdays',     'Morning flights on Tuesdays come with a free checked bag.',                    strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
-    (4, 'Prairie hopper',          'Calgary to Edmonton from $99 one way.',                                        strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
-    (5, 'Holiday season preview',  'Book your holiday trips early and lock in today''s fares.',               strftime('%Y-%m', 'now', 'localtime', 'start of month', '+1 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-7 days')),
-    (6, 'Maritime escape',         'Discover Halifax with new fares from Toronto.',                                strftime('%Y-%m', 'now', 'localtime', 'start of month', '+1 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-7 days')),
+    (1, 'Rockies weekend getaway', 'Save 15% on return flights between Calgary and Vancouver booked this month.', strftime('%Y-%m', 'now', 'localtime', 'start of month', '+1 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
+    (2, 'Fly east for less',       'Lower fares on Toronto and Montréal departures all month long.',               strftime('%Y-%m', 'now', 'localtime', 'start of month', '+1 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
+    (3, 'Early bird Tuesdays',     'Morning flights on Tuesdays come with a free checked bag.',                    strftime('%Y-%m', 'now', 'localtime', 'start of month', '+1 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
+    (4, 'Prairie hopper',          'Calgary to Edmonton from $99 one way.',                                        strftime('%Y-%m', 'now', 'localtime', 'start of month', '+1 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-30 days')),
+    (5, 'Holiday season preview',  'Book your holiday trips early and lock in today''s fares.',               strftime('%Y-%m', 'now', 'localtime', 'start of month', '+2 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-7 days')),
+    (6, 'Maritime escape',         'Discover Halifax with new fares from Toronto.',                                strftime('%Y-%m', 'now', 'localtime', 'start of month', '+2 months'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-7 days')),
     (7, 'Fall foliage sale',       'Autumn fares across Eastern Canada.',                                          strftime('%Y-%m', 'now', 'localtime'), 'ARCHIVED',  strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', '-40 days'));
+
+INSERT INTO promotions (id, title, description, target_month, status, created_at,
+                        discount_percent, origin_code, destination_code) VALUES
+    (8, 'Rockies return special', 'Save 15% on Calgary and Vancouver flights booked this month.',
+     strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'), 15, 'YYC', 'YVR'),
+    (9, 'Eastern connection', 'Save 20% on Toronto and Montréal flights booked this month.',
+     strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'), 20, 'YYZ', 'YUL'),
+    (10, 'Prairie hop', 'Save 10% on Calgary and Edmonton flights booked this month.',
+     strftime('%Y-%m', 'now', 'localtime'), 'SCHEDULED', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'), 10, 'YYC', 'YEG');
