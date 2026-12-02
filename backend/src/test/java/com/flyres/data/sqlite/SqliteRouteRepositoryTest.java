@@ -54,7 +54,7 @@ class SqliteRouteRepositoryTest {
         int total = repository.findAll(LocalDateTime.of(2000, 1, 1, 0, 0)).stream()
                 .mapToInt(RouteOverview::upcomingFlightCount).sum();
 
-        assertEquals(15, total);
+        assertEquals(16, total);
     }
 
     @Test

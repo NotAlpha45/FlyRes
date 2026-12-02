@@ -148,6 +148,11 @@ public class PromotionsViewController {
         updateActionStates();
     }
 
+    /** Opens the empty "New promotion" form, e.g. from the admin Home screen. */
+    public void startNewPromotion() {
+        onNew();
+    }
+
     @FXML
     private void onNew() {
         editingId = null;
