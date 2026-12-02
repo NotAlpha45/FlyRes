@@ -2,7 +2,7 @@
 !include style.iuml
 ' Smetana honours "left to right direction" (boundaries left, controls right); ELK puts them in one long row.
 !pragma layout smetana
-title Class diagram 3 of 3: boundaries (com.flyres.ui.view.*) and the controls they call
+title Class diagram 5: boundaries (com.flyres.ui.view.*) and the controls they call
 ' Design view: each <<boundary>> reads input, calls one control method per action, and shows the result or the
 ' error. Boundaries are grouped by feature package; the exact method each one calls is in the traceability table
 ' (design document §9). JavaFX types are left out.

@@ -1,0 +1,137 @@
+@startuml class-design-data
+!include style.iuml
+!pragma layout smetana
+left to right direction
+title Class diagram 4: repositories and data access (com.flyres.repository, .data, .data.sqlite)
+' Repository pattern: the controls (class diagram 3) depend only on these interfaces; FlyResBackend injects the
+' SQLite implementations. SQL lives only in data.sqlite.
+hide empty members
+skinparam ClassStereotypeFontColor #8A5A00
+
+package "repository" {
+  interface UserRepository <<repository>> {
+    + findById(id) : Optional<User>
+    + findCredentialsByEmail(email) : Optional<UserCredentials>
+    + existsByEmail(email) : boolean
+    + existsByEmailExcluding(email, userId) : boolean
+    + insert(user : NewUser) : User
+    + updateProfile(userId, firstName, lastName, email, phone) : void
+    + updatePassword(userId, password : PasswordHash) : void
+    + searchCustomers(query) : List<Customer>
+  }
+  interface FlightRepository <<repository>> {
+    + search(originCode, destinationCode, from, toExclusive, airlineCode) : List<FlightSummary>
+    + findById(id) : Optional<Flight>
+    + findSchedule(fromInclusive, toExclusive, airlineCode, originCode) : List<FlightSummary>
+    + findAllForAdmin(fromInclusive, toExclusive, filter, now) : List<FlightSummary>
+    + existsByNumberAndDeparture(flightNumber, departure, excludeId) : boolean
+    + findOverlappingFlight(aircraftId, departure, arrival, excludeId) : Optional<Flight>
+    + insert(request : FlightRequest) : Flight
+    + update(id, update : FlightUpdate) : void
+    + markArchived(id) : void
+  }
+  interface SeatRepository <<repository>> {
+    + findByFlight(flightId) : List<SeatAvailability>
+    + findById(seatId) : Optional<Seat>
+    + insertForFlight(flightId, seatRows, seatsPerRow) : int
+  }
+  interface ReservationRepository <<repository>> {
+    + insert(reservation) : Reservation
+    + findById(id) : Optional<Reservation>
+    + existsByCode(code) : boolean
+    + hasConfirmedOnFlight(customerId, flightId) : boolean
+    + findByCustomer(customerId) : List<Reservation>
+    + markCancelled(reservationId, at) : void
+    + updateSeat(reservationId, newSeat) : void
+    + findPassengers(flightId) : List<PassengerEntry>
+    + findConfirmedByFlight(flightId) : List<Reservation>
+  }
+  interface PaymentRepository <<repository>> {
+    + insert(reservationId, payment) : Payment
+    + findByReservationId(reservationId) : Optional<Payment>
+    + markRefunded(reservationId, at) : void
+    + findRecordsByCustomer(customerId) : List<PaymentRecord>
+  }
+  interface AirportRepository <<repository>> {
+    + findAll() : List<Airport>
+    + findByCode(code) : Optional<Airport>
+  }
+  interface AirlineRepository <<repository>> {
+    + findAll() : List<Airline>
+    + findById(id) : Optional<Airline>
+    + findByCode(code) : Optional<Airline>
+  }
+  interface AircraftRepository <<repository>> {
+    + findAll(now) : List<AircraftOverview>
+    + findById(id) : Optional<Aircraft>
+    + existsByRegistration(registration, excludeId) : boolean
+    + hasFlights(aircraftId) : boolean
+    + insert(request : AircraftRequest) : Aircraft
+    + update(id, request : AircraftRequest) : Aircraft
+  }
+  interface RouteRepository <<repository>> {
+    + findAll(now) : List<RouteOverview>
+    + findById(id) : Optional<Route>
+    + exists(originAirportId, destinationAirportId) : boolean
+    + insert(originAirportId, destinationAirportId) : Route
+  }
+  interface PromotionRepository <<repository>> {
+    + findAll(month) : List<Promotion>
+    + findScheduledForMonth(month) : List<Promotion>
+    + findById(id) : Optional<Promotion>
+    + insert(promotion : Promotion) : Promotion
+    + update(id, request : PromotionRequest) : void
+    + markArchived(id) : void
+    + countDeliveries(promotionId) : int
+    + existsForCustomerAndMonth(customerId, month) : boolean
+    + insert(delivery : PromotionDelivery) : PromotionDelivery
+    + findDeliveredPromotions(customerId, month) : List<Promotion>
+  }
+}
+
+package "data" {
+  class DatabaseManager <<singleton>> {
+    - {static} instance : DatabaseManager
+    + {static} getInstance() : DatabaseManager
+    + {static} forTesting() : DatabaseManager
+    + getConnection() : Connection
+    + close() : void
+  }
+  class TransactionRunner {
+    + inTransaction(work : Supplier<T>) : T
+  }
+}
+
+package "data.sqlite" {
+  class SqliteUserRepository
+  class SqliteFlightRepository
+  class SqliteSeatRepository
+  class SqliteReservationRepository
+  class SqlitePaymentRepository
+  class SqliteAirportRepository
+  class SqliteAirlineRepository
+  class SqliteAircraftRepository
+  class SqliteRouteRepository
+  class SqlitePromotionRepository
+}
+
+UserRepository <|.. SqliteUserRepository
+FlightRepository <|.. SqliteFlightRepository
+SeatRepository <|.. SqliteSeatRepository
+ReservationRepository <|.. SqliteReservationRepository
+PaymentRepository <|.. SqlitePaymentRepository
+AirportRepository <|.. SqliteAirportRepository
+AirlineRepository <|.. SqliteAirlineRepository
+AircraftRepository <|.. SqliteAircraftRepository
+RouteRepository <|.. SqliteRouteRepository
+PromotionRepository <|.. SqlitePromotionRepository
+"data.sqlite" ..> DatabaseManager : every repository\nuses the shared connection
+TransactionRunner --> "1" DatabaseManager
+
+note right of DatabaseManager
+  Singleton: one connection to .flyres/flyres.db
+  in the user's home folder for the whole app;
+  PRAGMA foreign_keys = ON. Tests get fresh
+  in-memory databases instead.
+end note
+@enduml

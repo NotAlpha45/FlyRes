@@ -408,25 +408,41 @@ Illegal calls throw `IllegalStateException`, and `ReservationTest` covers them.
 
 ## 7. Class diagrams and design patterns
 
-The class diagram is shown as three views so it stays readable. Each view has attributes and operations, but not constructors, getters, exceptions, JavaFX types or collections as classes.
+The class diagram is shown as five views, one per part of the design, so each stays readable on its page. Each view has attributes and operations, but not constructors, getters, exceptions, JavaFX types or collections as classes. Where a view refers to a class detailed in another, it names it in a small "from diagram N" box (diagram 2) or as a field type (diagram 3).
 
 The complete, feature-maintained map of every class, including UI components and constructors, is `docs/diagrams/class-diagram.puml`.
 
-### 7.1 Entities
+### 7.1 Users and the flight network
 
-![Class diagram: entities](../diagrams/out/class-design-entities.svg)
+![Class diagram 1: users and the flight network](../diagrams/out/class-design-users-flights.svg)
 
-### 7.2 Facade, controls, strategies and data access
+The `User` hierarchy is built by the **Factory** `UserFactory` from the single `users` table. A `Flight` flies one `Route` with one `Aircraft` and owns one `Seat` per position of the aircraft's layout.
 
-![Class diagram: logic and data access](../diagrams/out/class-design-logic.svg)
+### 7.2 Bookings, payments and promotions
 
-### 7.3 Boundaries
+![Class diagram 2: bookings, payments and promotions](../diagrams/out/class-design-booking.svg)
 
-![Class diagram: boundaries](../diagrams/out/class-design-boundary.svg)
+`Reservation` and `Payment` follow the **State** pattern ([§6](#6-state-transition-diagrams)). A reservation keeps the amount paid, which a monthly offer may have lowered (ADR-0024).
+
+### 7.3 Facade, controls and strategies
+
+![Class diagram 3: facade, controls and strategies](../diagrams/out/class-design-controls.svg)
+
+Each control's fields are the collaborators `FlyResBackend` passes to its constructor; the repository types are detailed in diagram 4. Arrows show where one control uses another (booking uses payments and promotions; archiving a flight refunds through `PaymentController`) and the two **Strategy** patterns. Every control method that a role restricts first calls `Access.require(actor, action, roles…)`, which throws `AccessDeniedException`.
+
+### 7.4 Repositories and data access
+
+![Class diagram 4: repositories and data access](../diagrams/out/class-design-data.svg)
+
+The **Repository** pattern: one interface per aggregate, realised by one `Sqlite…Repository` each, all sharing the **Singleton** `DatabaseManager` connection. `TransactionRunner` wraps multi-step writes.
+
+### 7.5 Boundaries
+
+![Class diagram 5: boundaries](../diagrams/out/class-design-boundary.svg)
 
 Boundaries are grouped by feature package, and each arrow means "calls this control". The exact control method behind every screen is listed in the traceability table ([§9](#9-traceability)).
 
-### 7.4 Design patterns
+### 7.6 Design patterns
 
 | Pattern | Where | Why |
 | --- | --- | --- |

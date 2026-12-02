@@ -1,141 +1,15 @@
-@startuml class-design-entities
+@startuml class-design-booking
 !include style.iuml
-title Class diagram 1 of 3: entities (com.flyres.domain)
-' Design view for the design document: attributes and operations without constructors, getters, equals or
-' toString. Derived from class-diagram.puml (the full, feature-maintained map) and the code.
 hide empty members
 skinparam ClassStereotypeFontColor #8A5A00
+title Class diagram 2: bookings, payments and promotions (com.flyres.domain.booking, .promotion)
+' Design view: attributes and operations without constructors, getters, equals or toString.
+' Customer, Flight and Seat are detailed in class diagram 1.
 
-package "domain.user" {
-  abstract class User <<entity>> {
-    - id : long
-    - email : String
-    - firstName : String
-    - lastName : String
-    - phone : String [0..1]
-    - createdAt : LocalDateTime
-    + {abstract} getRole() : Role
-    + hasRole(role : Role) : boolean
-    + getFullName() : String
-  }
+package "from diagram 1" <<Frame>> {
   class Customer <<entity>>
-  class FlightAgent <<entity>>
-  class Administrator <<entity>>
-  enum Role {
-    CUSTOMER
-    AGENT
-    ADMIN
-  }
-  class UserFactory <<factory>> {
-    + {static} create(role, id, email, firstName,\n lastName, phone, createdAt) : User
-  }
-  class CustomerProfile <<record>> {
-    customer : Customer
-    reservations : List<ReservationSummary>
-    payments : List<PaymentRecord>
-  }
-}
-
-package "domain.flight" {
-  class Flight <<entity>> {
-    - id : long
-    - flightNumber : String
-    - departureTime : LocalDateTime
-    - arrivalTime : LocalDateTime
-    - priceCents : long
-    - status : FlightStatus
-    + isDeparted(clock : Clock) : boolean
-    + isEditable(clock : Clock) : boolean
-    + duration() : Duration
-    + airline() : Airline
-  }
-  enum FlightStatus {
-    SCHEDULED
-    ARCHIVED
-  }
-  class Route <<entity>> {
-    id : long
-  }
-  class Airport <<entity>> {
-    id : long
-    code : String
-    name : String
-    city : String
-    country : String
-  }
-  class Airline <<entity>> {
-    id : long
-    code : String
-    name : String
-  }
-  class Aircraft <<entity>> {
-    id : long
-    registration : String
-    model : String
-    seatRows : int
-    seatsPerRow : int
-  }
-  class Seat <<entity>> {
-    id : long
-    flightId : long
-    label : String
-  }
-  class SeatAvailability <<record>> {
-    taken : boolean
-  }
-  class FlightSummary <<record>> {
-    availableSeats : int
-    seatCount : int
-    + bookedSeats() : int
-  }
-  class FlightRequest <<record>> {
-    flightNumber : String
-    routeId : long
-    aircraftId : long
-    departure : LocalDateTime
-    arrival : LocalDateTime
-    priceCents : long
-  }
-  class FlightUpdate <<record>> {
-    departure : LocalDateTime
-    arrival : LocalDateTime
-    priceCents : long
-  }
-  enum FlightStatusFilter {
-    SCHEDULED
-    DEPARTED
-    ARCHIVED
-    ALL
-  }
-  class AircraftRequest <<record>> {
-    airlineId : long
-    registration : String
-    model : String
-    seatRows : int
-    seatsPerRow : int
-  }
-  class AircraftOverview <<record>> {
-    upcomingFlightCount : int
-  }
-  class RouteOverview <<record>> {
-    upcomingFlightCount : int
-  }
-  class FlightDetails <<record>> {
-    seatRows : int
-    seatsPerRow : int
-  }
-  class SearchCriteria <<record>> {
-    originCode : String
-    destinationCode : String
-    date : LocalDate [0..1]
-    airlineCode : String [0..1]
-  }
-  class ScheduleQuery <<record>> {
-    from : LocalDate
-    to : LocalDate
-    airlineCode : String [0..1]
-    originCode : String [0..1]
-  }
+  class Flight <<entity>>
+  class Seat <<entity>>
 }
 
 package "domain.booking" {
@@ -266,30 +140,8 @@ package "domain.promotion" {
   }
 }
 
-' ---------- Inheritance (User hierarchy) ----------
-User <|-- Customer
-User <|-- FlightAgent
-User <|-- Administrator
-User --> "1" Role
-UserFactory ..> User : creates
-
-' ---------- Flight network ----------
-Flight "*" --> "1" Route
-Flight "*" --> "1" Aircraft
-Flight --> "1" FlightStatus
-Flight "1" *-- "1..*" Seat : seats\n(rows × seatsPerRow)
-Route "*" --> "1" Airport : origin
-Route "*" --> "1" Airport : destination
-Aircraft "*" --> "1" Airline
-SeatAvailability --> "1" Seat
-FlightSummary --> "1" Flight
-FlightDetails --> "1" Flight
-FlightDetails o-- "*" SeatAvailability
-AircraftOverview --> "1" Aircraft
-RouteOverview --> "1" Route
-
 ' ---------- Bookings ----------
-Customer "1" -- "0..*" Reservation : books >
+Reservation "0..*" --> "1" Customer : booked by
 Reservation "0..*" --> "1" Flight
 Reservation "0..1" --> "1" Seat : holds\n(one CONFIRMED per seat)
 Reservation --> "1" ReservationStatus
@@ -302,10 +154,8 @@ BookingConfirmation --> "1" Reservation
 BookingConfirmation --> "1" Payment
 BookingRequest --> "1" PaymentDetails
 MyTrips o-- "*" ReservationSummary
-CustomerProfile --> "1" Customer
-CustomerProfile o-- "*" ReservationSummary
-CustomerProfile o-- "*" PaymentRecord
 PromotionDelivery --> "1" Promotion
+PromotionDelivery "*" --> "1" Customer
 Promotion --> "1" PromotionStatus
 PromotionOverview --> "1" Promotion
 

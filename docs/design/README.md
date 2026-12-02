@@ -27,7 +27,7 @@ After every feature merge into `master`:
 ### Sync checklist for a new feature
 
 - [ ] **Use cases:** mark the use case "Done" in §3.2, and update the diagram if a requirement changed.
-- [ ] **Class views:** add new public classes and control methods to the matching `class-design-*.puml`.
+- [ ] **Class views:** add new public classes and control methods to the matching `class-design-*.puml` (users-flights, booking, controls, data, boundary). Keep each one readable on a page: the export prints its label size.
 - [ ] **Package diagram:** add new packages or classes.
 - [ ] **Sequences:** add or replace a sequence if the feature is a major use case (archive flight).
 - [ ] **State diagrams:** update them if a state machine changed.
@@ -81,7 +81,7 @@ In the use-case scenarios (§4), candidate classes are `<ins>Class</ins>` (singl
 | C | 3 scenarios with underlined candidate classes and operations | Done: Book a flight, Cancel a reservation, Remove an outdated flight |
 | D | 4 sequence diagrams (7 drawn) | Done: 1–4 are search, book (with offers), remove an outdated flight and monthly promotions; 5–7 add cancel, login and add flight |
 | E | System, payment and reservation state diagrams | Done; the system diagram includes the monthly promotions check |
-| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including archiving (FLY-20), promotions and offer discounts (FLY-21/22) and Home dashboards (FLY-25) |
+| F | Class diagram with stereotypes, multiplicities and patterns | Done as five views (users and flights, bookings and promotions, controls, data access, boundaries) for current code, including archiving (FLY-20), promotions and offer discounts (FLY-21/22) and Home dashboards (FLY-25) |
 | G | Package diagram with layers and rules | Done |
 | — | Traceability table, NFRs, ADR index | Done for current code |
 | — | PDF export (`FlyRes-Design-Document.pdf`) | Tool chosen (`export_pdf.py`, see below). Export and commit the PDF at the final pass only; it goes stale with every feature |
