@@ -107,7 +107,7 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
    - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
    - *Planned (FLY-20):* archive outdated flights. Archiving cancels the flight's confirmed reservations and refunds them in one transaction.
 9. **My account.** Any user changes their own password (current password required; a new hash and salt are stored). Customers also edit their own contact details, with the same rules as an agent's edit.
-10. **Promotions**. Administrators schedule monthly promotions, edit them before delivery, and archive them (FLY-21). On a customer's first login of a month, FlyRes shows up to three of that month's promotions (FLY-22).
+10. **Promotions** *(planned; FLY-21, FLY-22)*. Administrators schedule monthly promotions. On a customer's first login of a month, FlyRes shows up to three of that month's promotions.
 
 The four activity diagrams below cover processes 1–4 with their error branches.
 
@@ -188,7 +188,7 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Manage routes | Admin | `FlightManagementController.listRoutes`, `addRoute` | Done (FLY-18) |
 | Add flight, Update flight details | Admin | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | Done (FLY-19) |
 | Remove outdated flight | Admin | `FlightManagementController.archiveFlight` | Planned (FLY-20) |
-| Manage promotions, Receive monthly promotions | Admin, Customer | `PromotionController` | Manage promotions implemented (FLY-21); delivery is FLY-22 |
+| Manage promotions, Receive monthly promotions | Admin, Customer | `PromotionController` | Planned (FLY-21, FLY-22) |
 
 ---
 
@@ -361,7 +361,7 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 - **Logged in:** one sub-state per role.
   - A customer session starts with the monthly promotions check (planned, FLY-22).
   - An agent session can enter and leave the "booking for a customer" mode.
-  - An admin session manages flights, routes, aircraft and promotions (FLY-21).
+  - An admin session manages flights, routes and aircraft; promotions are planned (FLY-21).
   - Every role can open My account.
 - **Exit.**
 
@@ -473,8 +473,7 @@ Each row follows one use case from the screen to the data.
 | Add flight, Update flight details | `ManageFlightsViewController`, `FlightFormViewController` | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | `Flight`, `Seat`, `Route`, `Aircraft` (`FlightRequest`, `FlightUpdate`, `FlightSummary`) | Sequence 5 | [0018](../adr/0018-admin-manage-flights.md) |
 | Manage my account | `AccountViewController` | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | `User`, `Customer` | System state | [0019](../adr/0019-my-account.md) |
 | Remove outdated flight | *planned* | `FlightManagementController.archiveFlight` | `Flight`, `Reservation`, `Payment` | *planned* | *planned* |
-| Manage promotions | Implemented (FLY-21) | `PromotionController` | `Promotion`, `PromotionDelivery` | `PromotionRepository` | Admin Promotions screen |
-| Receive monthly promotions | Planned (FLY-22) | `PromotionController` | `PromotionDelivery` | `PromotionRepository` | Customer offers dialog |
+| Manage / receive promotions | *planned* | `PromotionController` | `Promotion`, `PromotionDelivery` | *planned* | *planned* |
 
 ---
 

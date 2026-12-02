@@ -26,6 +26,7 @@ public final class PromotionController {
     public static final String TARGET_MONTH = "targetMonth";
     public static final String PROMOTION_NOT_FOUND = "This promotion was not found.";
     public static final String DELIVERED_EDIT_MESSAGE = "Customers have already seen this promotion, so it can't be changed.";
+    public static final String ARCHIVED_EDIT_MESSAGE = "Archived promotions can't be changed.";
 
     public static final int TITLE_MAX_LENGTH = 80;
     public static final int DESCRIPTION_MAX_LENGTH = 500;
@@ -34,10 +35,6 @@ public final class PromotionController {
     private final TransactionRunner transactions;
     private final Clock clock;
     private final Random random;
-
-    public PromotionController(PromotionRepository promotions, TransactionRunner transactions, Clock clock) {
-        this(promotions, transactions, clock, new Random());
-    }
 
     /** The random source is retained for the customer delivery selector added in FLY-22. */
     public PromotionController(PromotionRepository promotions, TransactionRunner transactions, Clock clock,
@@ -72,7 +69,10 @@ public final class PromotionController {
         Objects.requireNonNull(request, "request");
         return transactions.inTransaction(() -> {
             Promotion current = findPromotion(id);
-            if (current.getStatus() != PromotionStatus.SCHEDULED || promotions.countDeliveries(id) > 0) {
+            if (current.getStatus() != PromotionStatus.SCHEDULED) {
+                throw new BookingException(ARCHIVED_EDIT_MESSAGE);
+            }
+            if (promotions.countDeliveries(id) > 0) {
                 throw new BookingException(DELIVERED_EDIT_MESSAGE);
             }
             PromotionRequest valid = validate(request);

@@ -60,7 +60,7 @@ In the use-case scenarios (§4), candidate classes are `<ins>Class</ins>` (singl
 | C | 3 scenarios with underlined candidate classes and operations | Done: Book a flight, Cancel a reservation, Create customer profile. Swap in *Remove outdated flight* after FLY-20. |
 | D | 4 sequence diagrams (5 drawn) | Done: search, book, cancel, login, add flight. Add archive flight (FLY-20) and promotions on login (FLY-22). |
 | E | System, payment and reservation state diagrams | Done; the system diagram marks promotions as planned |
-| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including promotion management (FLY-21); add delivery selection when FLY-22 is built |
+| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including `FlightManagementController` (FLY-17–19) and account self-service (FLY-26); add `PromotionController` and promotion entities when built |
 | G | Package diagram with layers and rules | Done |
 | — | Traceability table, NFRs, ADR index | Done for current code |
 | — | PDF export (`FlyRes-Design-Document.pdf`) | **Open**: choose the Markdown-to-PDF tool at the final pass |

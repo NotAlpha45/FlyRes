@@ -117,6 +117,8 @@ package "com.flyres.control" {
     + listPromotions(actor : User, month : YearMonth) : List<PromotionOverview>
     + createPromotion(actor : User, request : PromotionRequest) : Promotion
     + updatePromotion(actor : User, id : long, request : PromotionRequest) : Promotion
+    + {static} ARCHIVED_EDIT_MESSAGE : String
+    + {static} DELIVERED_EDIT_MESSAGE : String
     + archivePromotion(actor : User, id : long) : void
   }
   class CustomerUpdate <<record>> {

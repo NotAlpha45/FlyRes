@@ -118,7 +118,23 @@ class PromotionControllerTest {
     void updatePromotion_archivedIsRefused() {
         BookingException failure = assertThrows(BookingException.class, () -> controller.updatePromotion(admin, 7,
                 new PromotionRequest("Changed", "Changed", current)));
-        assertEquals(PromotionController.DELIVERED_EDIT_MESSAGE, failure.getMessage());
+        assertEquals(PromotionController.ARCHIVED_EDIT_MESSAGE, failure.getMessage());
+    }
+
+    @Test
+    void createPromotion_inDecember_acceptsJanuaryAndRejectsNovember() {
+        Clock december = Clock.fixed(java.time.LocalDateTime.of(2030, 12, 31, 23, 0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault());
+        PromotionController inDecember = new PromotionController(repository, new TransactionRunner(database),
+                december, new Random(7));
+
+        Promotion january = inDecember.createPromotion(admin,
+                new PromotionRequest("New year", "Fresh fares", YearMonth.of(2031, 1)));
+        ValidationException november = assertThrows(ValidationException.class, () -> inDecember.createPromotion(admin,
+                new PromotionRequest("Late", "Too late", YearMonth.of(2030, 11))));
+
+        assertEquals(YearMonth.of(2031, 1), january.getTargetMonth());
+        assertTrue(november.getFieldErrors().containsKey(PromotionController.TARGET_MONTH));
     }
 
     @Test

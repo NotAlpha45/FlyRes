@@ -65,6 +65,7 @@
             <Button fx:id="newButton" text="New promotion" onAction="#onNew" styleClass="accent"/>
             <Button fx:id="editButton" text="Edit" onAction="#onEdit"/>
             <Button fx:id="archiveButton" text="Archive" onAction="#onArchive" styleClass="danger"/>
+            <Label fx:id="editHint" styleClass="field-hint" wrapText="true"/>
         </HBox>
     </VBox>
 </VBox>

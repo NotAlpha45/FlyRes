@@ -31,7 +31,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
@@ -49,6 +48,7 @@ public class PromotionsViewController {
     @FXML private Button newButton;
     @FXML private Button editButton;
     @FXML private Button archiveButton;
+    @FXML private Label editHint;
     @FXML private VBox formCard;
     @FXML private Label formTitle;
     @FXML private TextField titleField;
@@ -100,8 +100,10 @@ public class PromotionsViewController {
                 MONTH_LABEL.format(cell.getValue().promotion().getTargetMonth())));
         statusColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 statusLabel(cell.getValue().promotion().getStatus())));
-        deliveriesColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
-                "Seen by " + cell.getValue().deliveryCount() + " customers"));
+        deliveriesColumn.setCellValueFactory(cell -> {
+            int count = cell.getValue().deliveryCount();
+            return new ReadOnlyStringWrapper("Seen by " + count + (count == 1 ? " customer" : " customers"));
+        });
         Label empty = new Label("No promotions match this month.");
         empty.getStyleClass().add("empty-state");
         promotionTable.setPlaceholder(empty);
@@ -222,11 +224,12 @@ public class PromotionsViewController {
         PromotionOverview selected = promotionTable.getSelectionModel().getSelectedItem();
         boolean canEdit = selected != null && canEdit(selected);
         editButton.setDisable(!canEdit);
-        editButton.setTooltip(new Tooltip(selected == null ? "Select a promotion to edit."
+        // A disabled button shows no tooltip in JavaFX, so the reason goes in a hint label beside it.
+        editHint.setText(selected == null || canEdit
+                ? ""
                 : selected.promotion().getStatus() == PromotionStatus.ARCHIVED
                     ? "Archived promotions can't be changed."
-                    : selected.deliveryCount() > 0 ? "Customers have already seen this promotion."
-                    : "Edit this promotion."));
+                    : "Customers have already seen this promotion, so it can't be changed.");
         archiveButton.setDisable(selected == null || selected.promotion().getStatus() == PromotionStatus.ARCHIVED);
     }
 
