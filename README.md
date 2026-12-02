@@ -32,6 +32,51 @@ The first run downloads Gradle, JDK 21 and the dependencies, so it takes a few m
 
 On first launch the app creates its database at `~/.flyres/flyres.db` (on Windows, `C:\Users\<you>\.flyres\flyres.db`). It builds the database from `schema.sql` and fills it from `seed.sql`.
 
+## User guide
+
+### Run the packaged app
+
+Install JDK 21, download and extract `FlyRes-submission.zip`, then run the included JAR from a terminal:
+
+```bash
+java -jar FlyRes.jar
+```
+
+The JAR includes JavaFX libraries for the operating system where it was built. Build a separate JAR on Windows and macOS when distributing to both platforms:
+
+```bash
+./gradlew :frontend:shadowJar
+```
+
+The output is `frontend/build/libs/FlyRes.jar`. You can run it from any working directory. FlyRes stores its database and user data under your home directory, not beside the JAR. The first launch creates `~/.flyres/flyres.db` (Windows: `%USERPROFILE%\.flyres\flyres.db`) and seeds demo accounts and flights. Seed flight dates are relative to that first launch date.
+
+To reset the demo and reseed it, close FlyRes and delete the `.flyres` folder from your home directory using the commands in [Resetting the database](#resetting-the-database). This permanently deletes local bookings and other app data.
+
+You can run two instances at once; they use the same SQLite database. SQLite coordinates writes between them. If another instance holds a write lock longer than three seconds, the app reports that the last action was not saved. Wait for or close the other instance, then retry. The database remains protected by SQLite transactions.
+
+### Demo accounts and roles
+
+Use these accounts on a fresh database:
+
+| Role | Email | Password | Main tasks |
+| --- | --- | --- | --- |
+| Customer | `maya@example.com` | `Customer#2026` | View offers, search and book flights, manage trips, change seats, cancel reservations, edit own profile. |
+| Customer | `omar@example.com` | `Customer#2026` | Same customer tasks; useful for testing separate customer data. |
+| Flight agent | `agent@flyres.ca` | `Agent#2026` | Create and edit customer profiles, book for a selected customer, view schedules and passenger lists. |
+| Administrator | `admin@flyres.ca` | `Admin#2026` | Manage aircraft, routes, flights and promotions; edit flight prices and remove flights. |
+
+Payments are simulated. Use any future expiry month/year and any three-digit security code:
+
+| Card number | Result |
+| --- | --- |
+| `4242 4242 4242 4242` | Approved. |
+| `4000 0000 0000 0002` | Declined; any valid card number ending in `0002` also declines. |
+| `4242 4242 4242 4241` | Rejected inline because it fails the Luhn check. |
+
+The app stores only the cardholder name and last four digits. Never use a real payment card in this demo.
+
+For a guided walkthrough of each role, see [docs/demo-script.md](docs/demo-script.md).
+
 ---
 
 ## Commands
@@ -44,6 +89,7 @@ On first launch the app creates its database at `~/.flyres/flyres.db` (on Window
 | `./gradlew :backend:test --tests "com.flyres.data.DatabaseManagerTest"` | Runs one test class. |
 | `./gradlew :frontend:shadowJar` | Builds a runnable fat JAR at `frontend/build/libs/FlyRes.jar`. Run it with `java -jar` on JDK 21. |
 | `./gradlew packageSource` | Zips every `.java` file into `build/distributions/FlyRes-source.zip` (a submission requirement). |
+| `./gradlew packageSubmission` | Builds `build/distributions/FlyRes-submission.zip` with the platform-specific JAR, all Java sources, this README and, once exported, the design PDF. |
 | `./gradlew clean` | Deletes all build output. |
 
 ### Resetting the database

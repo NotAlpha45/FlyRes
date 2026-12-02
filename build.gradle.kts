@@ -1,6 +1,6 @@
 subprojects {
     group = "com.flyres"
-    version = "0.1.0"
+    version = "1.0.0"
 
     repositories {
         mavenCentral()
@@ -90,4 +90,17 @@ tasks.register<Zip>("packageSource") {
     from(projectDir) {
         include("backend/src/**/*.java", "frontend/src/**/*.java")
     }
+}
+
+tasks.register<Zip>("packageSubmission") {
+    group = "distribution"
+    description = "Builds the runnable FlyRes JAR and source archive, then packages both for submission."
+    archiveFileName = "FlyRes-submission.zip"
+    destinationDirectory = layout.buildDirectory.dir("distributions")
+    // Task outputs, so Gradle builds the JAR and the source ZIP first.
+    from(project(":frontend").tasks.named("shadowJar"))
+    from(tasks.named("packageSource"))
+    from("README.md")
+    // Included once it has been exported at the final pass (docs/design/README.md).
+    from("docs/design") { include("FlyRes-Design-Document.pdf") }
 }
