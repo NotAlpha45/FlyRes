@@ -1,6 +1,7 @@
 @startuml activity-browse-flight
 !include style.iuml
 title Activity 2: Browse for and select a flight
+' Each if/else branch stays in one swimlane; lanes change only between branches, so no flow is drawn in the wrong lane.
 
 |Customer or Agent|
 start
@@ -21,22 +22,16 @@ repeat
     missing origin or destination,
     same origin and destination,
     date in the past, unknown airline;
-    |Customer or Agent|
+  elseif (Any SCHEDULED flights on the route
+  (and date / airline) that have not departed?) then (no)
+    :Show empty state
+    "No flights found for YYC → YVR …";
   else (yes)
-    |FlyRes|
-    :Find SCHEDULED flights on the route
-    (and date / airline), drop departed ones,
-    sort by departure;
-    if (Any flights?) then (no)
-      :Show empty state
-      "No flights found for YYC → YVR …";
-      |Customer or Agent|
-    else (yes)
-      :List flights: number, airline, times,
-      duration, price, seats left;
-      |Customer or Agent|
-    endif
+    :List flights sorted by departure:
+    number, airline, times, duration,
+    price, seats left;
   endif
+  |Customer or Agent|
 repeat while (Flight chosen?) is (no: change the search)
 ->yes;
 
@@ -48,30 +43,29 @@ if (Still scheduled and not departed?) then (no)
   and return to the search with the same criteria;
   stop
 else (yes)
-  :Show flight details and the seat map
-  (taken seats disabled);
 endif
-
+:Show flight details and the seat map
+(taken seats disabled);
 if (Sold out?) then (yes)
-  :Show "Sold out", seat map read-only;
-  |Customer or Agent|
-  :Go back and choose another flight;
+  :Show "Sold out", seat map read-only.
+  The user goes back to choose another flight;
   stop
 else (no)
-  |Customer or Agent|
-  :Pick a free seat;
-  |FlyRes|
-  :Show "Seat 12A · $329.00";
-  if (Customer, or agent booking for a customer?) then (yes)
-    :Enable Continue;
-    |Customer or Agent|
-    :Continue to payment
-    (Activity 3: Book a flight);
-    stop
-  else (no: agent outside the booking flow)
-    :Continue disabled; tooltip points to
-    the customer's profile → Book a flight;
-    stop
-  endif
 endif
+
+|Customer or Agent|
+:Pick a free seat;
+|FlyRes|
+:Show "Seat 12A · $329.00";
+if (Customer, or agent booking for a customer?) then (no: agent outside the booking flow)
+  :Continue disabled; tooltip points to
+  the customer's profile → Book a flight;
+  stop
+else (yes: customer, or agent booking)
+endif
+:Enable Continue;
+|Customer or Agent|
+:Continue to payment
+(Activity 3: Book a flight);
+stop
 @enduml

@@ -464,7 +464,7 @@ Boundaries are grouped by feature package, and each arrow means "calls this cont
 
 Every class is public unless marked `<<package-private>>`. Only three are: `Access`, `ConfirmationCodeGenerator` and `CustomerFields`, all in `control`.
 
-The dependency arrows are exactly the ones that `ArchitectureTest` (ArchUnit) allows. The build fails if code breaks them:
+The arrows show the main dependencies that `ArchitectureTest` (ArchUnit) allows; a note lists the rest, which nearly every package has, so the diagram stays readable. The build fails if code breaks these rules:
 
 | Rule | Statement |
 | --- | --- |

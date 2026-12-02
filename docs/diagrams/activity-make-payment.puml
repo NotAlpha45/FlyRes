@@ -1,6 +1,7 @@
 @startuml activity-make-payment
 !include style.iuml
 title Activity 4: Make a payment (simulated card payment)
+' Each if/else branch stays in one swimlane; lanes change only between branches, so no flow is drawn in the wrong lane.
 
 |Customer or Agent|
 start
@@ -16,9 +17,8 @@ if (All fields valid?) then (no)
   missing name, number not 13–19 digits,
   Luhn check fails, expiry missing or past,
   CVV not 3 digits;
-  :Show each error under its field;
-  |Customer or Agent|
-  :Correct the card details and pay again;
+  :Show each error under its field.
+  The user corrects them and pays again;
   stop
 else (yes)
 endif
@@ -31,9 +31,8 @@ if (Card number ends in 0002?) then (yes: declined)
   :Throw BookingException
   "Your card was declined. No charge was made.";
   :Booking transaction rolls back;
-  :Toast the message, clear the CVV;
-  |Customer or Agent|
-  :Use another card;
+  :Toast the message and clear the CVV.
+  The user can try another card;
   stop
 else (no: approved)
   :Payment.authorize() → AUTHORIZED;
@@ -42,7 +41,6 @@ else (no: approved)
   saves cardholder, last 4 digits, amount,
   status and paid time with the reservation;
 endif
-|FlyRes|
 :Return to the booking (Activity 3)
 to confirm the reservation;
 stop

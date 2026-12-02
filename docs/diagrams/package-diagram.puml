@@ -1,6 +1,6 @@
 @startuml package-diagram
 !include style.iuml
-title FlyRes packages and layers (arrows: allowed dependencies, enforced by ArchitectureTest)
+title FlyRes packages and layers (arrows: the main allowed dependencies, enforced by ArchitectureTest)
 hide members
 hide circle
 skinparam packageStyle rectangle
@@ -54,37 +54,34 @@ package "Data layer (backend module)" as DL {
 }
 
 ' ---------- Allowed dependencies (rule numbers from CLAUDE.md / ArchitectureTest) ----------
+' Only the main ones are drawn; the note on common lists the rest, which every layer has.
 views ..> nav
 views ..> comp
-views ..> ui
-nav ..> views
 ui ..> nav
-PL ..> root : rule 1: facade
-PL ..> control : rule 1
-PL ..> domain : rule 1
-PL ..> common : rule 1 (exceptions only)
+PL ..> BL : rule 1: FlyResBackend, control,\ndomain and common.exception only
 
 root ..> control : constructs
 root ..> sqlite : injects implementations
-root ..> data
 
 control ..> repo : rule 3: interfaces only
 control ..> data : TransactionRunner
 control ..> strategy
 control ..> domain
-control ..> common
 
 domain ..> common : rule 4
-
-repo ..> domain
 sqlite ..> repo : implements
-sqlite ..> data
-sqlite ..> domain
 
 note bottom of PL
   Rule 1: no imports of repository, data,
   data.sqlite, common.security or common.validation.
   Rule 2: JavaFX and AtlantaFX only here.
+end note
+
+note right of common
+  Not drawn: every backend package may use
+  common and domain, data.sqlite uses data,
+  and ui.navigation loads the view controllers,
+  which may use com.flyres.ui.
 end note
 
 note bottom of sqlite
