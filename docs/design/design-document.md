@@ -4,6 +4,8 @@ ENSF 614 term project, University of Calgary, Fall 2026.
 
 | | |
 | --- | --- |
+| **Group** | 16 |
+| **Members** | Arman Hossain Dipu Khan<br>Maheen Mashrur Hoque<br>Lila Sanjay Kumar Gorlie |
 | **System** | FlyRes, a desktop flight reservation system |
 | **Stack** | Java 21, JavaFX 21 with the AtlantaFX Primer Light theme, SQLite (embedded) |
 | **Source of every diagram** | `docs/diagrams/*.puml` (PlantUML), rendered with `./gradlew renderDiagrams` |
