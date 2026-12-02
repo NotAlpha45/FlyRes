@@ -1,6 +1,6 @@
 @startuml sequence-login
 !include style.iuml
-title Sequence 4: Log in (AuthenticationController)
+title Sequence 6: Log in (AuthenticationController)
 autonumber
 hide footbox
 

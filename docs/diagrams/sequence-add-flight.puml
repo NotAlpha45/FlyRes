@@ -1,6 +1,6 @@
 @startuml sequence-add-flight
 !include style.iuml
-title Sequence 5: Add a flight with its seats (FlightManagementController)
+title Sequence 7: Add a flight with its seats (FlightManagementController)
 autonumber
 hide footbox
 

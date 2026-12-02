@@ -9,12 +9,22 @@ start
 |FlyRes|
 :Show payment screen: flight, route,
 departure, seat, total;
+:Offer selector lists delivered offers
+eligible for this route (or none);
 :Prefill cardholder with the traveller's name;
 
 |Customer or Agent|
+if (Choose an eligible offer?) then (yes)
+  :Select offer;
+  |FlyRes|
+  :Show discounted total;
+  |Customer or Agent|
+else (no)
+  :Keep listed fare;
+endif
 repeat
   :Enter card details;
-  :Pay $329.00;
+  :Pay the shown total;
   |FlyRes|
   :BookingController.book
   (role check: customer for self,
@@ -37,9 +47,10 @@ repeat
       :Toast "You already have a seat on this flight.";
       stop
     endif
-    if (Price still as shown?) then (no)
+    if (Offer delivered, current and route-eligible;
+    total still correct?) then (no)
       :Roll back;
-      :Toast "The fare changed to $… Review and try again.";
+      :Toast offer or fare changed;
       stop
     endif
     :Make the payment

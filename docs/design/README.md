@@ -47,6 +47,18 @@ PlantUML runs from a documentation-only Gradle configuration. It is not on the a
 
 `style.iuml` gives every diagram the same look. Include it with `!include style.iuml`.
 
+## PDF export
+
+`export_pdf.py` turns `design-document.md` into an A4 PDF with headless Chrome or Chromium. It is a documentation tool only: it is not part of the Gradle build or the app.
+
+```bash
+./gradlew renderDiagrams                              # the PDF embeds docs/diagrams/out/*.svg
+python -m pip install -r docs/design/requirements.txt  # the Markdown package
+python docs/design/export_pdf.py                      # writes docs/design/FlyRes-Design-Document.pdf
+```
+
+It finds Chrome on macOS, Windows and Linux; set `CHROME_BIN` to the executable if it is elsewhere. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
+
 ## Notation
 
 In the use-case scenarios (§4), candidate classes are `<ins>Class</ins>` (single underline). Candidate operations are `<ins><ins>operation()</ins></ins>`, double-underlined in the PDF. GitHub can't draw a double underline, so operations also end in `()`.
@@ -57,10 +69,10 @@ In the use-case scenarios (§4), candidate classes are `<ins>Class</ins>` (singl
 | --- | --- | --- |
 | A | Introduction, processes, 4 activity diagrams (login, browse and select, book, pay) | Done |
 | B | Use-case diagram (all §3.1–3.7 requirements) | Done; status column follows the features |
-| C | 3 scenarios with underlined candidate classes and operations | Done: Book a flight, Cancel a reservation, Create customer profile. Swap in *Remove outdated flight* after FLY-20. |
-| D | 4 sequence diagrams (6 drawn) | Done: search, book, cancel, login, add flight and monthly promotions. Add archive flight (FLY-20). |
+| C | 3 scenarios with underlined candidate classes and operations | Done: Book a flight, Cancel a reservation, Remove an outdated flight |
+| D | 4 sequence diagrams (7 drawn) | Done: 1–4 are search, book (with offers), remove an outdated flight and monthly promotions; 5–7 add cancel, login and add flight |
 | E | System, payment and reservation state diagrams | Done; the system diagram includes the monthly promotions check |
-| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including promotion management and delivery (FLY-21/22) |
+| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including archiving (FLY-20), promotions and offer discounts (FLY-21/22) |
 | G | Package diagram with layers and rules | Done |
 | — | Traceability table, NFRs, ADR index | Done for current code |
-| — | PDF export (`FlyRes-Design-Document.pdf`) | **Open**: choose the Markdown-to-PDF tool at the final pass |
+| — | PDF export (`FlyRes-Design-Document.pdf`) | Tool chosen (`export_pdf.py`, see below). Export and commit the PDF at the final pass only; it goes stale with every feature |

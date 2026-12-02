@@ -21,6 +21,7 @@ rectangle "FlyRes" {
     usecase "Select a seat" as UC_Seat
     usecase "Make a payment" as UC_Pay
     usecase "Record payment" as UC_Record
+    usecase "Apply monthly offer" as UC_ApplyOffer
     usecase "View booking history\n(My trips)" as UC_History
     usecase "Cancel a reservation" as UC_Cancel
     usecase "Refund payment" as UC_Refund
@@ -62,6 +63,7 @@ Customer --> UC_Register
 Customer --> UC_Search
 Customer --> UC_Details
 Customer --> UC_Book
+Customer --> UC_ApplyOffer
 Customer --> UC_History
 Customer --> UC_Cancel
 Customer --> UC_Modify
@@ -69,6 +71,7 @@ Customer --> UC_Modify
 Agent --> UC_Search
 Agent --> UC_Details
 Agent --> UC_ForCustomer
+Agent --> UC_ApplyOffer
 Agent --> UC_CreateCustomer
 Agent --> UC_ViewCustomer
 Agent --> UC_EditCustomer
@@ -85,8 +88,9 @@ Admin --> UC_Promotions
 UC_Book ..> UC_Seat : <<include>>
 UC_Book ..> UC_Pay : <<include>>
 UC_Pay ..> UC_Record : <<include>>
+UC_ApplyOffer ..> UC_Book : <<extend>>\n[eligible delivered offer selected]
 UC_Cancel ..> UC_Refund : <<include>>
-UC_RemoveFlight ..> UC_Refund : <<include>>
+UC_Refund ..> UC_RemoveFlight : <<extend>>\n[upcoming flight has confirmed reservations]
 UC_Details ..> UC_Search : <<extend>>
 UC_ForCustomer ..> UC_Book : <<include>>
 UC_ForCustomer ..> UC_Cancel : <<include>>
