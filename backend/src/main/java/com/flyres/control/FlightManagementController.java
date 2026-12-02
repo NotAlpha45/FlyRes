@@ -5,13 +5,13 @@ import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
 import com.flyres.common.validation.ValidationErrors;
 import com.flyres.data.TransactionRunner;
+import com.flyres.domain.booking.ArchiveImpact;
+import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.flight.Aircraft;
 import com.flyres.domain.flight.AircraftOverview;
 import com.flyres.domain.flight.AircraftRequest;
 import com.flyres.domain.flight.Airline;
 import com.flyres.domain.flight.Airport;
-import com.flyres.domain.booking.ArchiveImpact;
-import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.flight.Flight;
 import com.flyres.domain.flight.FlightRequest;
 import com.flyres.domain.flight.FlightStatus;
@@ -26,7 +26,6 @@ import com.flyres.repository.AircraftRepository;
 import com.flyres.repository.AirlineRepository;
 import com.flyres.repository.AirportRepository;
 import com.flyres.repository.FlightRepository;
-import com.flyres.repository.PaymentRepository;
 import com.flyres.repository.ReservationRepository;
 import com.flyres.repository.RouteRepository;
 import com.flyres.repository.SeatRepository;
@@ -99,19 +98,13 @@ public final class FlightManagementController {
     private final FlightRepository flights;
     private final SeatRepository seats;
     private final ReservationRepository reservations;
-    private final PaymentRepository payments;
+    private final PaymentController payments;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public FlightManagementController(AircraftRepository aircraft, AirlineRepository airlines, RouteRepository routes,
                                       AirportRepository airports, FlightRepository flights, SeatRepository seats,
-                                      TransactionRunner transactions, Clock clock) {
-        this(aircraft, airlines, routes, airports, flights, seats, null, null, transactions, clock);
-    }
-
-    public FlightManagementController(AircraftRepository aircraft, AirlineRepository airlines, RouteRepository routes,
-                                      AirportRepository airports, FlightRepository flights, SeatRepository seats,
-                                      ReservationRepository reservations, PaymentRepository payments,
+                                      ReservationRepository reservations, PaymentController payments,
                                       TransactionRunner transactions, Clock clock) {
         this.aircraft = Objects.requireNonNull(aircraft);
         this.airlines = Objects.requireNonNull(airlines);
@@ -119,8 +112,8 @@ public final class FlightManagementController {
         this.airports = Objects.requireNonNull(airports);
         this.flights = Objects.requireNonNull(flights);
         this.seats = Objects.requireNonNull(seats);
-        this.reservations = reservations;
-        this.payments = payments;
+        this.reservations = Objects.requireNonNull(reservations);
+        this.payments = Objects.requireNonNull(payments);
         this.transactions = Objects.requireNonNull(transactions);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -154,7 +147,6 @@ public final class FlightManagementController {
         if (flight.isDeparted(clock)) {
             return new ArchiveImpact(0, 0);
         }
-        requireArchiveDependencies();
         List<Reservation> confirmed = reservations.findConfirmedByFlight(flightId);
         long refundTotal = confirmed.stream().mapToLong(Reservation::getAmountCents).sum();
         return new ArchiveImpact(confirmed.size(), refundTotal);
@@ -164,7 +156,6 @@ public final class FlightManagementController {
     public ArchiveImpact archiveFlight(User actor, long flightId) {
         Access.require(actor, "manage flights", Role.ADMIN);
         Flight flight = findFlightForArchive(flightId);
-        requireArchiveDependencies();
 
         return transactions.inTransaction(() -> {
             // Decide once at the start of the transaction so the impact and state changes agree even if
@@ -182,7 +173,8 @@ public final class FlightManagementController {
                 for (Reservation reservation : confirmed) {
                     reservation.cancel(now);
                     reservations.markCancelled(reservation.getId(), now);
-                    payments.markRefunded(reservation.getId(), now);
+                    // COMPLETED → REFUNDED through the Payment state, as cancelReservation does.
+                    payments.refund(reservation.getId());
                 }
             }
             return impact;
@@ -196,12 +188,6 @@ public final class FlightManagementController {
             throw new BookingException("This flight is already removed.");
         }
         return flight;
-    }
-
-    private void requireArchiveDependencies() {
-        if (reservations == null || payments == null) {
-            throw new IllegalStateException("Archive repositories are not configured");
-        }
     }
 
     /**

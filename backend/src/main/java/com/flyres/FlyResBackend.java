@@ -70,7 +70,7 @@ public final class FlyResBackend implements AutoCloseable {
         this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
                 new SecureRandom());
         this.flightManagement = new FlightManagementController(new SqliteAircraftRepository(database), airlines,
-                new SqliteRouteRepository(database), airports, flights, seats, reservations, paymentRecords,
+                new SqliteRouteRepository(database), airports, flights, seats, reservations, payments,
                 new TransactionRunner(database), clock);
     }
 
