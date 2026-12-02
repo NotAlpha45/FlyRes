@@ -1,6 +1,7 @@
 package com.flyres.ui.navigation;
 
 import com.flyres.FlyResBackend;
+import com.flyres.domain.promotion.Promotion;
 import com.flyres.domain.user.Customer;
 import com.flyres.domain.user.Role;
 import com.flyres.domain.user.User;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -99,16 +101,17 @@ public final class SceneRouter {
             session.stopBookingFor();
             goTo(view);
         });
+        // Deliver this month's offers before Home loads, so its "Offers this month" count already includes them.
+        List<Promotion> offers = user.hasRole(Role.CUSTOMER)
+                ? context.backend().promotions().getPromotionsForLogin(user)
+                : List.of();
         goTo(ViewId.HOME);
-        if (user.hasRole(Role.CUSTOMER)) {
-            var offers = context.backend().promotions().getPromotionsForLogin(user);
-            if (!offers.isEmpty()) {
-                OffersDialog.show(page, offers, this::findFlightsForOffer);
-            }
+        if (!offers.isEmpty()) {
+            OffersDialog.show(page, offers, this::findFlightsForOffer);
         }
     }
 
-    private void findFlightsForOffer(com.flyres.domain.promotion.Promotion promotion) {
+    private void findFlightsForOffer(Promotion promotion) {
         FlightSearchViewController search = goTo(ViewId.FLIGHT_SEARCH);
         search.searchForPromotion(promotion);
     }
