@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Export the FlyRes Markdown design report to a paginated PDF with Chrome.
 
-Diagrams that would shrink until their labels are hard to read get a page of their own, sized (A4, or A3 for the
-largest) and turned so their text stays readable. The section heading and its short explanation move onto that page
-above the diagram (the explanation only when it is short), so a heading is never stranded on the page before. See "PDF export" in README.md.
+Diagrams that would shrink until their labels are hard to read get a page of their own, sized (A4 up to A0, as
+large as needed) and turned so their text stays readable. The section heading and its short explanation move onto
+that page above the diagram (the explanation only when it is short), so a heading is never stranded on the page
+before. See "PDF export" in README.md.
 """
 
 from __future__ import annotations
@@ -31,14 +32,16 @@ MM_PER_PX = 25.4 / 96
 DIAGRAM_TEXT_PT = 9.0
 # Below this the labels get hard to read, so the diagram leaves the text flow.
 INLINE_MIN_PT = 7.0
-# What a diagram page aims for; the largest diagrams take the page that gets closest.
-PAGE_TARGET_PT = 6.5
+# What a diagram page aims for (full size is 9 pt). The PDF is read on screen, so pages go up to A0.
+PAGE_TARGET_PT = 8.0
 # The text column of the A4 portrait body pages (see @page below), less room for the image's own margins.
 INLINE_BOX_MM = (178.0, 235.0)
 DIAGRAM_MARGIN_MM = 10.0
 CAPTION_MM = 10.0
 # A short explanation may share the diagram's page if it shrinks the diagram by at most this much.
 NOTES_MAX_SHRINK = 0.15
+# ...and only while its labels stay at least this large.
+NOTES_MIN_PT = 7.5
 # Body text is 10 pt Arial with 1.48 line height; these estimates err on the generous side.
 CHAR_MM = 1.9
 LINE_MM = 5.4
@@ -49,7 +52,6 @@ HEADING_MM = 14.0
 @dataclass(frozen=True)
 class PageFormat:
     name: str
-    css_size: str
     width_mm: float
     height_mm: float
 
@@ -62,12 +64,18 @@ class PageFormat:
         return self.height_mm - 2 * DIAGRAM_MARGIN_MM
 
 
-# Smallest first: a diagram takes the first page that reaches PAGE_TARGET_PT.
+# Portrait and landscape of each paper size, smallest first (choose_page relies on the pairs).
 DIAGRAM_PAGES = [
-    PageFormat("a4-portrait", "A4 portrait", 210, 297),
-    PageFormat("a4-landscape", "A4 landscape", 297, 210),
-    PageFormat("a3-portrait", "A3 portrait", 297, 420),
-    PageFormat("a3-landscape", "A3 landscape", 420, 297),
+    PageFormat("a4-portrait", 210, 297),
+    PageFormat("a4-landscape", 297, 210),
+    PageFormat("a3-portrait", 297, 420),
+    PageFormat("a3-landscape", 420, 297),
+    PageFormat("a2-portrait", 420, 594),
+    PageFormat("a2-landscape", 594, 420),
+    PageFormat("a1-portrait", 594, 841),
+    PageFormat("a1-landscape", 841, 594),
+    PageFormat("a0-portrait", 841, 1189),
+    PageFormat("a0-landscape", 1189, 841),
 ]
 
 DIAGRAM_BLOCK = re.compile(r'^<p>\s*<img alt="(?P<alt>[^"]*)" src="(?P<src>[^"]+\.svg)"\s*/?>\s*</p>$', re.S)
@@ -160,11 +168,14 @@ def text_height_mm(blocks: list[str], width_mm: float) -> float:
 
 
 def choose_page(size: tuple[float, float], header: list[str]) -> tuple[PageFormat, float]:
-    """The smallest page on which the diagram's labels reach PAGE_TARGET_PT, else the one that gets closest."""
+    """The smallest paper size on which the diagram's labels reach PAGE_TARGET_PT, in whichever orientation shows
+    it larger; else the page that gets closest."""
     def scale_on(page: PageFormat) -> float:
         free = page.content_height - CAPTION_MM - text_height_mm(header, page.content_width)
         return fit(size, (page.content_width, free))
-    for page in DIAGRAM_PAGES:
+    # Pages come in portrait/landscape pairs of the same paper size, smallest first.
+    for portrait, landscape in zip(DIAGRAM_PAGES[0::2], DIAGRAM_PAGES[1::2]):
+        page = max((portrait, landscape), key=scale_on)
         if scale_on(page) * DIAGRAM_TEXT_PT >= PAGE_TARGET_PT:
             return page, scale_on(page)
     best = max(DIAGRAM_PAGES, key=scale_on)
@@ -203,7 +214,8 @@ def layout(report: str, placements: list[str]) -> str:
         page, scale = choose_page(size, heading)
         free = page.content_height - CAPTION_MM - text_height_mm(heading + notes, page.content_width)
         with_notes = fit(size, (page.content_width, free))
-        if notes and with_notes >= (1 - NOTES_MAX_SHRINK) * scale:
+        if (notes and with_notes >= (1 - NOTES_MAX_SHRINK) * scale
+                and with_notes * DIAGRAM_TEXT_PT >= min(NOTES_MIN_PT, scale * DIAGRAM_TEXT_PT)):
             scale = with_notes
         else:
             notes = []
@@ -222,7 +234,9 @@ def layout(report: str, placements: list[str]) -> str:
 def page_css() -> str:
     rules = []
     for page in DIAGRAM_PAGES:
-        rules.append(f"@page {page.name} {{ size: {page.css_size}; margin: {DIAGRAM_MARGIN_MM}mm; }}")
+        # Explicit millimetres: Chrome knows the A4 and A3 keywords but not A2, A1 or A0.
+        rules.append(f"@page {page.name} {{ size: {page.width_mm}mm {page.height_mm}mm; "
+                     f"margin: {DIAGRAM_MARGIN_MM}mm; }}")
         rules.append(f".diagram-page.{page.name} {{ page: {page.name}; }}")
     return "\n".join(rules)
 
