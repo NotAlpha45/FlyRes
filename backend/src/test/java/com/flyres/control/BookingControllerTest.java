@@ -265,7 +265,7 @@ class BookingControllerTest {
         BookingException failure = assertThrows(BookingException.class,
                 () -> book(CUSTOMER, FlightFixture.WS200, seat, 18901, approvedCard()));
 
-        assertEquals("The fare changed to $159.00. Review and try again.", failure.getMessage());
+        assertEquals("The fare or offer changed from $159.00. Review and try again.", failure.getMessage());
     }
 
     @Test

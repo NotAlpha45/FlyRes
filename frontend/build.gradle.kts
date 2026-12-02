@@ -32,6 +32,10 @@ tasks.named<JavaExec>("run") {
 
 tasks.shadowJar {
     archiveFileName = "FlyRes.jar"
+    manifest {
+        attributes["Implementation-Title"] = "FlyRes"
+        attributes["Implementation-Version"] = project.version
+    }
     // INCLUDE so every META-INF/services file reaches the merge transformer.
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     mergeServiceFiles()

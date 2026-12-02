@@ -60,11 +60,11 @@ class PromotionControllerTest {
     }
 
     @Test
-    void listPromotions_seeded_returnsSevenAndCurrentMonthHasFourScheduledAndOneArchived() {
-        assertEquals(7, controller.listPromotions(admin, null).size());
+    void listPromotions_seeded_returnsTenAndCurrentMonthHasThreeScheduledAndOneArchived() {
+        assertEquals(10, controller.listPromotions(admin, null).size());
         List<PromotionOverview> thisMonth = controller.listPromotions(admin, current);
-        assertEquals(5, thisMonth.size());
-        assertEquals(4, thisMonth.stream().filter(row -> row.promotion().getStatus() == PromotionStatus.SCHEDULED).count());
+        assertEquals(4, thisMonth.size());
+        assertEquals(3, thisMonth.stream().filter(row -> row.promotion().getStatus() == PromotionStatus.SCHEDULED).count());
         assertEquals(1, thisMonth.stream().filter(row -> row.promotion().getStatus() == PromotionStatus.ARCHIVED).count());
     }
 
@@ -185,14 +185,14 @@ class PromotionControllerTest {
         List<Promotion> secondMonth = nextMonthController.getPromotionsForLogin(customer);
 
         assertEquals(3, firstMonth.size());
-        assertEquals(2, secondMonth.size());
-        assertEquals(2, nextMonthController.listMyPromotions(customer).size());
+        assertEquals(3, secondMonth.size());
+        assertEquals(3, nextMonthController.listMyPromotions(customer).size());
         assertTrue(secondMonth.stream().allMatch(promotion -> promotion.getTargetMonth().equals(nextMonth)));
     }
 
     @Test
     void getPromotionsForLogin_emptyMonth_recordsNothingAndCanDeliverAfterAddition() throws SQLException {
-        YearMonth emptyMonth = current.plusMonths(2);
+        YearMonth emptyMonth = current.plusMonths(3);
         PromotionController emptyMonthController = controllerAt(emptyMonth, 15);
 
         assertTrue(emptyMonthController.getPromotionsForLogin(customer).isEmpty());
@@ -205,7 +205,9 @@ class PromotionControllerTest {
 
     @Test
     void getPromotionsForLogin_noScheduledPromotions_recordsNothing() throws SQLException {
-        for (long id = 1; id <= 4; id++) controller.archivePromotion(admin, id);
+        controller.listPromotions(admin, current).stream()
+                .filter(row -> row.promotion().getStatus() == PromotionStatus.SCHEDULED)
+                .forEach(row -> controller.archivePromotion(admin, row.promotion().getId()));
 
         assertTrue(controller.getPromotionsForLogin(customer).isEmpty());
         assertEquals(0, deliveryCountForCustomer(customer.getId(), current));

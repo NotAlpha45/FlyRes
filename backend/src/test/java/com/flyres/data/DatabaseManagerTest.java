@@ -71,7 +71,7 @@ class DatabaseManagerTest {
         Files.delete(file);
 
         try (DatabaseManager second = DatabaseManager.openFile(file)) {
-            assertEquals(7, TestRows.count(second.getConnection(), "promotions"));
+            assertEquals(10, TestRows.count(second.getConnection(), "promotions"));
         }
     }
 

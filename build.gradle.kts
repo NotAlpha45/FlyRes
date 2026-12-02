@@ -1,6 +1,6 @@
 subprojects {
     group = "com.flyres"
-    version = "0.1.0"
+    version = "1.0.0"
 
     repositories {
         mavenCentral()
@@ -90,4 +90,15 @@ tasks.register<Zip>("packageSource") {
     from(projectDir) {
         include("backend/src/**/*.java", "frontend/src/**/*.java")
     }
+}
+
+tasks.register<Zip>("packageSubmission") {
+    group = "distribution"
+    description = "Builds the runnable FlyRes JAR and source archive, then packages both for submission."
+    dependsOn(":frontend:shadowJar", "packageSource")
+    archiveFileName = "FlyRes-submission.zip"
+    destinationDirectory = layout.buildDirectory.dir("distributions")
+    from(project(":frontend").layout.buildDirectory.file("libs/FlyRes.jar"))
+    from(layout.buildDirectory.file("distributions/FlyRes-source.zip"))
+    from("README.md")
 }

@@ -36,8 +36,8 @@ class SqlitePromotionRepositoryTest {
         List<Promotion> all = repository.findAll(null);
         YearMonth current = YearMonth.now();
 
-        assertEquals(7, all.size());
-        assertEquals(5, repository.findAll(current).size());
+        assertEquals(10, all.size());
+        assertEquals(4, repository.findAll(current).size());
         assertTrue(repository.findAll(current.plusMonths(1)).stream()
                 .allMatch(promotion -> promotion.getTargetMonth().equals(current.plusMonths(1))));
         assertTrue(repository.findAll(current).stream().anyMatch(promotion -> promotion.getStatus() == PromotionStatus.ARCHIVED));
@@ -72,7 +72,7 @@ class SqlitePromotionRepositoryTest {
         assertTrue(inserted.id() > 0);
         assertTrue(repository.existsForCustomerAndMonth(3, current));
         assertEquals(1, repository.findDeliveredPromotions(3, current).size());
-        assertEquals(List.of(1L, 2L, 3L, 4L),
+        assertEquals(List.of(8L, 9L, 10L),
                 repository.findScheduledForMonth(current).stream().map(Promotion::getId).toList());
 
         repository.markArchived(1);
