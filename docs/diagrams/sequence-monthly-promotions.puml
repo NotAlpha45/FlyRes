@@ -1,6 +1,6 @@
 @startuml sequence-monthly-promotions
 !include style.iuml
-title Sequence 6: Show monthly promotions on customer login
+title Sequence 4: Deliver and use monthly promotions
 autonumber
 hide footbox
 
@@ -12,6 +12,8 @@ control "PromotionController" as PC <<control>>
 participant "PromotionRepository" as PR <<interface>>
 participant "RandomPromotionSelector" as Selector <<strategy>>
 boundary "OffersDialog" as Offers <<boundary>>
+boundary "FlightSearchViewController" as SearchView <<boundary>>
+control "FlightSearchController" as Search <<control>>
 
 C -> Login : submit valid credentials
 Login -> Router : startSession(customer)
@@ -41,8 +43,17 @@ else first login this month
 end
 deactivate PC
 opt selected list is not empty
-  Router -> Offers : show modal cards + Got it
-  C -> Offers : Got it
+  Router -> Offers : show modal offer cards
+  opt customer chooses Find flights on a route-limited offer
+    C -> Offers : click Find flights on offer
+    Offers -> Router : selected promotion
+    Router -> SearchView : goTo(FLIGHT_SEARCH)
+    Router -> SearchView : searchForPromotion(promotion)
+    SearchView -> Search : searchFlights(criteria from offer route)
+    Search --> SearchView : matching upcoming flights
+    SearchView --> C : route is filled and results shown
+  end
+  C -> Offers : Got it (or close)
 end
 
 note over C, Offers

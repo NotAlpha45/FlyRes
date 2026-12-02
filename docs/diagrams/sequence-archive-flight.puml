@@ -1,0 +1,73 @@
+@startuml sequence-archive-flight
+!include style.iuml
+title Sequence 3: Remove an outdated flight (FlightManagementController)
+autonumber
+hide footbox
+
+actor "System\nadministrator" as U
+boundary "ManageFlightsViewController" as V <<boundary>>
+participant "ConfirmDialog" as D
+control "FlightManagementController" as C <<control>>
+participant "TransactionRunner" as T
+participant "FlightRepository" as FR <<interface>>
+participant "ReservationRepository" as RR <<interface>>
+participant "PaymentRepository" as PR <<interface>>
+entity "Flight" as F <<entity>>
+entity "Reservation" as R <<entity>>
+
+U -> V : Remove selected flight
+activate V
+V -> C : previewArchive(admin, flightId)
+activate C
+C -> C : Access.require(ADMIN)
+C -> FR : findById(flightId)
+FR --> C : Flight
+alt flight already archived or not found
+  C --> V : BookingException or NotFoundException
+  deactivate C
+  V --> U : show error; no changes
+else flight can be archived
+  alt flight departed
+    C --> V : ArchiveImpact(0, 0)
+  else upcoming flight
+    C -> RR : findConfirmedByFlight(flightId)
+    RR --> C : confirmed reservations
+    C --> V : ArchiveImpact(count, refundTotal)
+  end
+  deactivate C
+  V -> D : show flight and cancellation/refund impact
+  D --> V : administrator confirms
+  V -> C : archiveFlight(admin, flightId)
+  activate C
+  C -> FR : findById(flightId)
+  FR --> C : Flight
+  C -> T : inTransaction(...)
+  activate T
+  T -> T : capture departed state once
+  alt flight departed
+    note over T : trips and payments remain unchanged
+  else upcoming flight
+    T -> RR : findConfirmedByFlight(flightId)
+    RR --> T : confirmed reservations
+  end
+  T -> FR : markArchived(flightId)
+  T -> F : archive()
+  note right of F : SCHEDULED → ARCHIVED
+  alt upcoming flight
+    loop each confirmed reservation
+      T -> R : cancel(now)
+      T -> RR : markCancelled(reservationId, now)
+      T -> PR : markRefunded(reservationId, now)
+      note right of PR : refund stored amount paid
+    end
+  end
+  T --> C : ArchiveImpact
+  deactivate T
+  note over T : any write failure rolls back the whole operation
+  C --> V : ArchiveImpact
+  deactivate C
+  V -> V : reload flight list
+  V --> U : success message and archived status
+end
+deactivate V
+@enduml
