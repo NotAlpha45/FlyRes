@@ -9,8 +9,11 @@ import com.flyres.common.exception.BookingException;
 import com.flyres.common.exception.NotFoundException;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.TransactionRunner;
+import com.flyres.control.strategy.RandomPromotionSelector;
+import com.flyres.data.sqlite.SqliteAirportRepository;
 import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqlitePaymentRepository;
+import com.flyres.data.sqlite.SqlitePromotionRepository;
 import com.flyres.data.sqlite.SqliteReservationRepository;
 import com.flyres.data.sqlite.SqliteSeatRepository;
 import com.flyres.data.sqlite.SqliteUserRepository;
@@ -57,6 +60,7 @@ class BookingControllerTest {
     private ReservationRepository reservations;
     private SqliteUserRepository users;
     private BookingController booking;
+    private PromotionController promotions;
 
     private static User user(Role role, long id) {
         return UserFactory.create(role, id, role.name().toLowerCase() + "@example.com", "Test", role.displayName(),
@@ -80,8 +84,11 @@ class BookingControllerTest {
         paymentRepository = new SqlitePaymentRepository(database);
         reservations = new SqliteReservationRepository(database, flights);
         PaymentController payments = new PaymentController(paymentRepository, FlightFixture.NOW);
-        booking = new BookingController(reservations, seats, flights, users, payments, new TransactionRunner(database),
-                FlightFixture.NOW, new Random(12));
+        promotions = new PromotionController(new SqlitePromotionRepository(database),
+                new SqliteAirportRepository(database), new TransactionRunner(database), FlightFixture.NOW,
+                new RandomPromotionSelector(new Random(3)));
+        booking = new BookingController(reservations, seats, flights, users, payments, promotions,
+                new TransactionRunner(database), FlightFixture.NOW, new Random(12));
     }
 
     @AfterEach
@@ -223,7 +230,7 @@ class BookingControllerTest {
         };
         BookingController failingBooking = new BookingController(reservations, seats,
                 new SqliteFlightRepository(database), users, new PaymentController(failingPayments, FlightFixture.NOW),
-                new TransactionRunner(database), FlightFixture.NOW, new Random(12));
+                promotions, new TransactionRunner(database), FlightFixture.NOW, new Random(12));
         Seat seat = freeSeat(FlightFixture.WS200);
 
         assertThrows(IllegalStateException.class,
@@ -464,8 +471,8 @@ class BookingControllerTest {
             }
         };
         BookingController failing = new BookingController(reservations, seats, new SqliteFlightRepository(database),
-                users, new PaymentController(failingRefunds, FlightFixture.NOW), new TransactionRunner(database),
-                FlightFixture.NOW, new Random(12));
+                users, new PaymentController(failingRefunds, FlightFixture.NOW), promotions,
+                new TransactionRunner(database), FlightFixture.NOW, new Random(12));
 
         assertThrows(IllegalStateException.class, () -> failing.cancelReservation(CUSTOMER, saved.getId()));
 
@@ -711,6 +718,86 @@ class BookingControllerTest {
                 return java.util.List.of();
             }
         };
+    }
+
+    // ---------- Monthly offers at payment (FLY-22, ADR-0024) ----------
+
+    @Test
+    void book_withDeliveredOffer_chargesAndStoresTheDiscountedFare() throws SQLException {
+        deliverOffer(1, 15, "YVR", "YYC", CUSTOMER.getId());
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        BookingConfirmation confirmation = booking.book(CUSTOMER, new BookingRequest(CUSTOMER.getId(),
+                FlightFixture.WS200, seat.id(), 13515, approvedCard(), 1L));
+
+        Reservation stored = reservations.findById(confirmation.reservation().getId()).orElseThrow();
+        assertEquals(13515, stored.getAmountCents());
+        assertEquals(13515, paymentRepository.findByReservationId(stored.getId()).orElseThrow().getAmountCents());
+    }
+
+    @Test
+    void book_offerNotDeliveredToCustomer_throwsBookingExceptionAndSavesNothing() throws SQLException {
+        deliverOffer(1, 15, "YYC", "YVR", SECOND_CUSTOMER_ID);
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        BookingException refused = assertThrows(BookingException.class, () -> booking.book(CUSTOMER,
+                new BookingRequest(CUSTOMER.getId(), FlightFixture.WS200, seat.id(), 13515, approvedCard(), 1L)));
+
+        assertEquals(PromotionController.OFFER_UNAVAILABLE, refused.getMessage());
+        assertEquals(0, count("SELECT count(*) FROM reservations WHERE seat_id = " + seat.id()));
+    }
+
+    @Test
+    void book_offerForAnotherRoute_throwsBookingException() throws SQLException {
+        deliverOffer(1, 15, "YYC", "YVR", CUSTOMER.getId());
+        Seat seat = freeSeat(FlightFixture.WS300);
+
+        assertThrows(BookingException.class, () -> booking.book(CUSTOMER, new BookingRequest(CUSTOMER.getId(),
+                FlightFixture.WS300, seat.id(), 27965, approvedCard(), 1L)));
+    }
+
+    @Test
+    void book_offerWithFullFareShown_throwsBookingExceptionWithDiscountedFare() throws SQLException {
+        deliverOffer(1, 15, "YYC", "YVR", CUSTOMER.getId());
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        BookingException changed = assertThrows(BookingException.class, () -> booking.book(CUSTOMER,
+                new BookingRequest(CUSTOMER.getId(), FlightFixture.WS200, seat.id(), 15900, approvedCard(), 1L)));
+
+        assertEquals("The fare changed to $135.15. Review and try again.", changed.getMessage());
+    }
+
+    @Test
+    void book_asAgentWithCustomersOffer_chargesTheDiscountedFare() throws SQLException {
+        deliverOffer(1, 15, "YYC", "YVR", SECOND_CUSTOMER_ID);
+        Seat seat = freeSeat(FlightFixture.WS200);
+
+        BookingConfirmation confirmation = booking.book(AGENT, new BookingRequest(SECOND_CUSTOMER_ID,
+                FlightFixture.WS200, seat.id(), 13515, approvedCard(), 1L));
+
+        assertEquals(13515, confirmation.reservation().getAmountCents());
+    }
+
+    /** Adds promotion {@code id} for the fixture month (March 2030) if needed and delivers it to {@code customerId}. */
+    private void deliverOffer(long id, int percent, String origin, String destination, long customerId)
+            throws SQLException {
+        try (var statement = database.getConnection().prepareStatement("""
+                INSERT OR IGNORE INTO promotions (id, title, description, target_month, status, created_at,
+                                                  discount_percent, origin_code, destination_code)
+                VALUES (?, 'Offer', 'Details', '2030-03', 'SCHEDULED', '2030-03-01T00:00:00', ?, ?, ?)""")) {
+            statement.setLong(1, id);
+            statement.setInt(2, percent);
+            statement.setString(3, origin);
+            statement.setString(4, destination);
+            statement.executeUpdate();
+        }
+        try (var statement = database.getConnection().prepareStatement("""
+                INSERT INTO promotion_deliveries (promotion_id, customer_id, delivery_month, delivered_at)
+                VALUES (?, ?, '2030-03', '2030-03-01T09:00:00')""")) {
+            statement.setLong(1, id);
+            statement.setLong(2, customerId);
+            statement.executeUpdate();
+        }
     }
 
     // ---------- Acting on behalf of a customer (FLY-15) ----------

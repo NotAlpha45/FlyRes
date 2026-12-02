@@ -42,3 +42,4 @@ This folder is FlyRes's design log. Each record (ADR) explains **what a feature 
 | [0021](0021-remove-flights-with-archive-refunds.md) | Remove flights with archive and refunds | FLY-20 | Accepted |
 | [0022](0022-admin-manage-promotions.md) | Admin: create, schedule and archive promotions | FLY-21 | Accepted |
 | [0023](0023-monthly-promotions-on-customer-login.md) | Monthly promotions on customer login | FLY-22 | Accepted |
+| [0024](0024-promotion-discounts-at-payment.md) | Promotion discounts at payment | FLY-22 | Accepted |

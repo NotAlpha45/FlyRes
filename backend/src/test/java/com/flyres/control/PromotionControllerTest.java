@@ -10,9 +10,12 @@ import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.TransactionRunner;
+import com.flyres.data.sqlite.SqliteAirportRepository;
+import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqlitePromotionRepository;
 import com.flyres.data.sqlite.SqliteUserRepository;
 import com.flyres.control.strategy.RandomPromotionSelector;
+import com.flyres.domain.flight.Flight;
 import com.flyres.domain.promotion.Promotion;
 import com.flyres.domain.promotion.PromotionOverview;
 import com.flyres.domain.promotion.PromotionRequest;
@@ -47,7 +50,7 @@ class PromotionControllerTest {
         repository = new SqlitePromotionRepository(database);
         clock = Clock.systemDefaultZone();
         current = YearMonth.now(clock);
-        controller = new PromotionController(repository, new TransactionRunner(database), clock, new Random(7));
+        controller = newController(clock, 7);
         SqliteUserRepository users = new SqliteUserRepository(database);
         admin = users.findById(1).orElseThrow();
         agent = users.findById(2).orElseThrow();
@@ -130,8 +133,7 @@ class PromotionControllerTest {
     void createPromotion_inDecember_acceptsJanuaryAndRejectsNovember() {
         Clock december = Clock.fixed(java.time.LocalDateTime.of(2030, 12, 31, 23, 0)
                 .atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault());
-        PromotionController inDecember = new PromotionController(repository, new TransactionRunner(database),
-                december, new Random(7));
+        PromotionController inDecember = newController(december, 7);
 
         Promotion january = inDecember.createPromotion(admin,
                 new PromotionRequest("New year", "Fresh fares", YearMonth.of(2031, 1)));
@@ -258,6 +260,82 @@ class PromotionControllerTest {
         assertEquals("January", januaryController.getPromotionsForLogin(customer).get(0).getTitle());
     }
 
+    // ---------- Offers at payment (ADR-0024) ----------
+
+    @Test
+    void listApplicablePromotions_deliveredDiscounts_onlyThoseCoveringTheRouteLargestFirst() throws SQLException {
+        addDelivery(1);  // 15% YYC-YVR
+        addDelivery(3);  // news only
+        addDelivery(4);  // 10% YYC-YEG
+        Flight calgaryVancouver = seededFlight("YYC", "YVR");
+
+        List<Promotion> applicable = controller.listApplicablePromotions(customer, customer.getId(), calgaryVancouver);
+
+        assertEquals(List.of(1L), applicable.stream().map(Promotion::getId).toList());
+        assertEquals(15, applicable.get(0).getDiscountPercent());
+    }
+
+    @Test
+    void listApplicablePromotions_anotherCustomersOffers_throwsAccessDeniedException() {
+        Flight calgaryVancouver = seededFlight("YYC", "YVR");
+
+        assertThrows(AccessDeniedException.class,
+                () -> controller.listApplicablePromotions(customer, customer.getId() + 1, calgaryVancouver));
+    }
+
+    @Test
+    void discountedFare_offerNotDelivered_throwsBookingException() {
+        Flight calgaryVancouver = seededFlight("YYC", "YVR");
+
+        BookingException refused = assertThrows(BookingException.class,
+                () -> controller.discountedFare(customer.getId(), calgaryVancouver, 1));
+
+        assertEquals(PromotionController.OFFER_UNAVAILABLE, refused.getMessage());
+    }
+
+    @Test
+    void createPromotion_routeDiscount_storesNormalisedCodes() {
+        Promotion created = controller.createPromotion(admin,
+                new PromotionRequest("Coast", "Save on the coast", current, 25, " yvr ", "yyc"));
+
+        Promotion stored = repository.findById(created.getId()).orElseThrow();
+        assertEquals(25, stored.getDiscountPercent());
+        assertEquals("YVR", stored.getOriginCode());
+        assertEquals("YYC", stored.getDestinationCode());
+    }
+
+    @Test
+    void updatePromotion_newDiscountRule_isStoredAndReturned() {
+        Promotion updated = controller.updatePromotion(admin, 3,
+                new PromotionRequest("Early bird", "Now with a discount", current, 5, null, null));
+
+        assertEquals(5, updated.getDiscountPercent());
+        assertEquals(5, repository.findById(3).orElseThrow().getDiscountPercent());
+    }
+
+    @Test
+    void createPromotion_badDiscountRules_reportFieldErrors() {
+        ValidationException tooBig = assertThrows(ValidationException.class, () -> controller.createPromotion(admin,
+                new PromotionRequest("T", "D", current, 95, null, null)));
+        assertTrue(tooBig.getFieldErrors().containsKey(PromotionController.DISCOUNT));
+
+        ValidationException oneCode = assertThrows(ValidationException.class, () -> controller.createPromotion(admin,
+                new PromotionRequest("T", "D", current, 10, "YYC", "")));
+        assertTrue(oneCode.getFieldErrors().containsKey(PromotionController.DESTINATION));
+
+        ValidationException sameCode = assertThrows(ValidationException.class, () -> controller.createPromotion(admin,
+                new PromotionRequest("T", "D", current, 10, "YYC", "yyc")));
+        assertTrue(sameCode.getFieldErrors().containsKey(PromotionController.DESTINATION));
+
+        ValidationException unknown = assertThrows(ValidationException.class, () -> controller.createPromotion(admin,
+                new PromotionRequest("T", "D", current, 10, "LHR", "YYC")));
+        assertEquals("FlyRes doesn't fly to LHR.", unknown.getFieldErrors().get(PromotionController.ORIGIN));
+
+        ValidationException routeWithoutDiscount = assertThrows(ValidationException.class,
+                () -> controller.createPromotion(admin, new PromotionRequest("T", "D", current, 0, "YYC", "YVR")));
+        assertTrue(routeWithoutDiscount.getFieldErrors().containsKey(PromotionController.DISCOUNT));
+    }
+
     private void addDelivery(long promotionId) throws SQLException {
         String sql = "INSERT INTO promotion_deliveries (promotion_id, customer_id, delivery_month, delivered_at) "
                 + "VALUES (?, ?, ?, '2030-01-01T00:00:00')";
@@ -273,8 +351,25 @@ class PromotionControllerTest {
         ZoneId zone = clock.getZone();
         LocalDateTime start = month.atDay(1).atStartOfDay();
         Clock fixed = Clock.fixed(start.atZone(zone).toInstant(), zone);
-        return new PromotionController(repository, new TransactionRunner(database), fixed,
-                new RandomPromotionSelector(new Random(seed)));
+        return newController(fixed, seed);
+    }
+
+    private PromotionController newController(Clock at, long seed) {
+        return new PromotionController(repository, new SqliteAirportRepository(database),
+                new TransactionRunner(database), at, new RandomPromotionSelector(new Random(seed)));
+    }
+
+    /** A seeded flight on the given airport pair (in that direction). */
+    private Flight seededFlight(String origin, String destination) {
+        SqliteFlightRepository flights = new SqliteFlightRepository(database);
+        for (long id = 1; id <= 16; id++) {
+            Flight flight = flights.findById(id).orElseThrow();
+            if (flight.getRoute().origin().code().equals(origin)
+                    && flight.getRoute().destination().code().equals(destination)) {
+                return flight;
+            }
+        }
+        throw new AssertionError("No seeded flight " + origin + " -> " + destination);
     }
 
     private int deliveryCountForCustomer(long customerId, YearMonth month) throws SQLException {

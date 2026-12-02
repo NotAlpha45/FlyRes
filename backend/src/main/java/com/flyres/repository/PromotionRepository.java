@@ -30,8 +30,10 @@ public interface PromotionRepository {
     /** How many customers have received promotion {@code id}. */
     int countDeliveries(long promotionId);
 
+    /** True once {@code customerId} has any delivery recorded for {@code month}; their set is then final. */
     boolean existsForCustomerAndMonth(long customerId, YearMonth month);
 
+    /** Records one promotion shown to one customer and returns it with its generated id. */
     PromotionDelivery insert(PromotionDelivery delivery);
 
     /** Delivered promotions still scheduled and visible to the customer for that month. */

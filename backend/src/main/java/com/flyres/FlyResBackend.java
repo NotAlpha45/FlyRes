@@ -71,15 +71,15 @@ public final class FlyResBackend implements AutoCloseable {
         this.payments = new PaymentController(paymentRecords, clock);
         ReservationRepository reservations = new SqliteReservationRepository(database, flights);
         PromotionRepository promotionRepository = new SqlitePromotionRepository(database);
-        this.booking = new BookingController(reservations, seats, flights, users, payments,
-                new TransactionRunner(database), clock, new SecureRandom(), promotionRepository);
+        this.promotions = new PromotionController(promotionRepository, airports, new TransactionRunner(database),
+                clock, new RandomPromotionSelector(new SecureRandom()));
+        this.booking = new BookingController(reservations, seats, flights, users, payments, promotions,
+                new TransactionRunner(database), clock, new SecureRandom());
         this.customers = new CustomerManagementController(users, reservations, paymentRecords, hasher, clock,
                 new SecureRandom());
         this.flightManagement = new FlightManagementController(new SqliteAircraftRepository(database), airlines,
                 new SqliteRouteRepository(database), airports, flights, seats, reservations, payments,
                 new TransactionRunner(database), clock);
-        this.promotions = new PromotionController(promotionRepository, new TransactionRunner(database), clock,
-                new RandomPromotionSelector(new SecureRandom()));
     }
 
     /** Builds the backend on the shared production database. */

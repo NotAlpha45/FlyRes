@@ -1,27 +1,29 @@
 package com.flyres.control;
 
+import com.flyres.common.exception.AccessDeniedException;
 import com.flyres.common.exception.BookingException;
 import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.validation.ValidationErrors;
-import com.flyres.data.TransactionRunner;
 import com.flyres.control.strategy.PromotionSelectionStrategy;
-import com.flyres.control.strategy.RandomPromotionSelector;
+import com.flyres.data.TransactionRunner;
+import com.flyres.domain.flight.Flight;
 import com.flyres.domain.promotion.Promotion;
 import com.flyres.domain.promotion.PromotionDelivery;
 import com.flyres.domain.promotion.PromotionOverview;
 import com.flyres.domain.promotion.PromotionRequest;
 import com.flyres.domain.promotion.PromotionStatus;
-import com.flyres.domain.flight.Flight;
 import com.flyres.domain.user.Role;
 import com.flyres.domain.user.User;
+import com.flyres.repository.AirportRepository;
 import com.flyres.repository.PromotionRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
-import java.util.Random;
 
 /** Controls administrator promotion management and customer monthly promotion delivery. */
 public final class PromotionController {
@@ -34,23 +36,24 @@ public final class PromotionController {
     public static final String PROMOTION_NOT_FOUND = "This promotion was not found.";
     public static final String DELIVERED_EDIT_MESSAGE = "Customers have already seen this promotion, so it can't be changed.";
     public static final String ARCHIVED_EDIT_MESSAGE = "Archived promotions can't be changed.";
+    public static final String OFFER_UNAVAILABLE = "That offer is no longer available for this flight.";
+    /** At most this many promotions are delivered to one customer in one month. */
+    public static final int OFFERS_PER_MONTH = 3;
+    public static final int MAX_DISCOUNT_PERCENT = 90;
 
     public static final int TITLE_MAX_LENGTH = 80;
     public static final int DESCRIPTION_MAX_LENGTH = 500;
 
     private final PromotionRepository promotions;
+    private final AirportRepository airports;
     private final TransactionRunner transactions;
     private final Clock clock;
     private final PromotionSelectionStrategy selector;
 
-    public PromotionController(PromotionRepository promotions, TransactionRunner transactions, Clock clock,
-                               Random random) {
-        this(promotions, transactions, clock, new RandomPromotionSelector(random));
-    }
-
-    public PromotionController(PromotionRepository promotions, TransactionRunner transactions, Clock clock,
-                               PromotionSelectionStrategy selector) {
+    public PromotionController(PromotionRepository promotions, AirportRepository airports,
+                               TransactionRunner transactions, Clock clock, PromotionSelectionStrategy selector) {
         this.promotions = Objects.requireNonNull(promotions);
+        this.airports = Objects.requireNonNull(airports);
         this.transactions = Objects.requireNonNull(transactions);
         this.clock = Objects.requireNonNull(clock);
         this.selector = Objects.requireNonNull(selector);
@@ -71,7 +74,8 @@ public final class PromotionController {
         PromotionRequest valid = validate(request);
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
         return transactions.inTransaction(() -> promotions.insert(Promotion.scheduled(valid.title(),
-                valid.description(), valid.targetMonth(), now)));
+                valid.description(), valid.targetMonth(), now, valid.discountPercent(), valid.originCode(),
+                valid.destinationCode())));
     }
 
     /** Updates a scheduled promotion before any customer has received it. */
@@ -88,7 +92,7 @@ public final class PromotionController {
             }
             PromotionRequest valid = validate(request);
             promotions.update(id, valid);
-            return current.withDetails(valid.title(), valid.description(), valid.targetMonth());
+            return current.withDetails(valid);
         });
     }
 
@@ -117,7 +121,7 @@ public final class PromotionController {
             if (candidates.isEmpty()) {
                 return List.of();
             }
-            List<Promotion> selected = selector.select(candidates, 3);
+            List<Promotion> selected = selector.select(candidates, OFFERS_PER_MONTH);
             if (selected.isEmpty()) {
                 return List.of();
             }
@@ -135,16 +139,37 @@ public final class PromotionController {
         return promotions.findDeliveredPromotions(actor.getId(), YearMonth.now(clock));
     }
 
-    /** Discounts delivered to this customer that match the selected flight's route this month. */
+    /**
+     * The discounts delivered to {@code customerId} this month that apply to {@code flight}, largest first. A
+     * customer sees only their own; an agent sees those of the customer they are booking for.
+     */
     public List<Promotion> listApplicablePromotions(User actor, long customerId, Flight flight) {
         Access.require(actor, "apply a promotion", Role.CUSTOMER, Role.AGENT);
         if (actor.hasRole(Role.CUSTOMER) && actor.getId() != customerId) {
-            throw new com.flyres.common.exception.AccessDeniedException("You can only use your own offers.");
+            throw new AccessDeniedException("You can only use your own offers.");
         }
-        Objects.requireNonNull(flight, "flight");
+        return applicableTo(customerId, Objects.requireNonNull(flight, "flight"));
+    }
+
+    /**
+     * The fare after applying offer {@code promotionId} to {@code flight} for {@code customerId}. Called by the booking
+     * control inside its transaction, after it has checked access; throws {@link BookingException} when the offer was
+     * not delivered to that customer this month, is archived, or doesn't cover the flight's route.
+     */
+    public long discountedFare(long customerId, Flight flight, long promotionId) {
+        return applicableTo(customerId, flight).stream()
+                .filter(promotion -> promotion.getId() == promotionId)
+                .findFirst()
+                .orElseThrow(() -> new BookingException(OFFER_UNAVAILABLE))
+                .discountedPrice(flight.getPriceCents());
+    }
+
+    private List<Promotion> applicableTo(long customerId, Flight flight) {
+        String origin = flight.getRoute().origin().code();
+        String destination = flight.getRoute().destination().code();
         return promotions.findDeliveredPromotions(customerId, YearMonth.now(clock)).stream()
-                .filter(promotion -> promotion.appliesTo(flight.getRoute().origin().code(),
-                        flight.getRoute().destination().code()))
+                .filter(promotion -> promotion.appliesTo(origin, destination))
+                .sorted(Comparator.comparingInt(Promotion::getDiscountPercent).reversed())
                 .toList();
     }
 
@@ -175,24 +200,37 @@ public final class PromotionController {
         int discount = request.discountPercent();
         String origin = normalizeAirport(request.originCode());
         String destination = normalizeAirport(request.destinationCode());
-        if (discount < 0 || discount > 90) {
+        if (discount < 0 || discount > MAX_DISCOUNT_PERCENT) {
             errors.add(DISCOUNT, "Enter a discount from 0% to 90%.");
+        } else if (discount == 0 && (origin != null || destination != null)) {
+            errors.add(DISCOUNT, "Set a discount to limit it to a route.");
         }
-        if ((origin == null) != (destination == null)) {
-            errors.add(ORIGIN, "Enter both route airport codes, or leave both blank for any route.");
-        }
-        if ((origin != null && !origin.matches("[A-Z]{3}"))
-                || (destination != null && !destination.matches("[A-Z]{3}"))) {
-            errors.add(ORIGIN, "Use three-letter airport codes, such as YYC and YVR.");
-        }
-        if (discount == 0 && (origin != null || destination != null)) {
-            errors.add(DISCOUNT, "Set a discount to use route limits.");
+        checkAirport(errors, ORIGIN, origin);
+        checkAirport(errors, DESTINATION, destination);
+        if (origin == null && destination != null) {
+            errors.add(ORIGIN, "Enter both airports, or leave both blank for any route.");
+        } else if (origin != null && destination == null) {
+            errors.add(DESTINATION, "Enter both airports, or leave both blank for any route.");
+        } else if (origin != null && origin.equals(destination) && !errors.has(DESTINATION)) {
+            errors.add(DESTINATION, "Choose a destination different from the origin.");
         }
         errors.throwIfAny();
         return new PromotionRequest(title, description, targetMonth, discount, origin, destination);
     }
 
+    /** Adds an error under {@code field} unless {@code code} is blank or a seeded airport's code. */
+    private void checkAirport(ValidationErrors errors, String field, String code) {
+        if (code == null) {
+            return;
+        }
+        if (!code.matches("[A-Z]{3}")) {
+            errors.add(field, "Use a three-letter airport code, such as YYC.");
+        } else if (airports.findByCode(code).isEmpty()) {
+            errors.add(field, "FlyRes doesn't fly to " + code + ".");
+        }
+    }
+
     private static String normalizeAirport(String code) {
-        return code == null || code.isBlank() ? null : code.strip().toUpperCase(java.util.Locale.ROOT);
+        return code == null || code.isBlank() ? null : code.strip().toUpperCase(Locale.ROOT);
     }
 }

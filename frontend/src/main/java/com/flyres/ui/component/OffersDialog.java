@@ -4,20 +4,19 @@ import com.flyres.domain.promotion.Promotion;
 import java.util.List;
 import java.util.function.Consumer;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
-import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 
-/** Modal cards shown to a customer when this month's offers are delivered. */
+/** Modal "This month's offers" dialog shown once, at a customer's first login of the month. */
 public final class OffersDialog {
     private OffersDialog() {
     }
 
+    /** Shows the offers; if the customer picks "Find flights" on one, {@code onFindFlights} runs after it closes. */
     public static void show(Node owner, List<Promotion> offers, Consumer<Promotion> onFindFlights) {
         Dialog<Promotion> dialog = new Dialog<>();
         dialog.initOwner(owner.getScene().getWindow());
@@ -25,27 +24,14 @@ public final class OffersDialog {
         dialog.setTitle("This month's offers");
         dialog.setHeaderText("This month's offers");
 
-        VBox cards = new VBox(12);
+        VBox cards = new VBox();
         cards.getStyleClass().add("offer-cards");
         for (Promotion promotion : offers) {
-            VBox card = new VBox(6);
-            card.getStyleClass().add("offer-card");
-            Label title = new Label(promotion.getTitle());
-            title.getStyleClass().add("offer-title");
-            Label description = new Label(promotion.getDescription());
-            description.getStyleClass().add("offer-description");
-            description.setWrapText(true);
-            Label rule = new Label(promotion.getDiscountPercent() + "% off"
-                    + (promotion.getOriginCode() == null ? " eligible flights"
-                    : " " + promotion.getOriginCode() + " ↔ " + promotion.getDestinationCode()));
-            rule.getStyleClass().add("offer-title");
-            Button findFlights = new Button("Find flights");
-            findFlights.setOnAction(event -> {
-                dialog.setResult(promotion);
+            // "Find flights" closes the dialog with that promotion as its result.
+            cards.getChildren().add(OfferCard.create(promotion, chosen -> {
+                dialog.setResult(chosen);
                 dialog.close();
-            });
-            card.getChildren().addAll(title, description, rule, findFlights);
-            cards.getChildren().add(card);
+            }));
         }
         ScrollPane scroll = new ScrollPane(cards);
         scroll.setFitToWidth(true);

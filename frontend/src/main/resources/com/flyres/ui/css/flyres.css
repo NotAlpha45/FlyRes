@@ -161,6 +161,11 @@
     -fx-text-fill: -color-fg-default;
 }
 
+.offer-rule {
+    -fx-text-fill: -color-accent-fg;
+    -fx-font-weight: bold;
+}
+
 .card-row {
     -fx-spacing: 24px;
 }

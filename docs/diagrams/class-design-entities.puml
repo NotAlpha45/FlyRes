@@ -229,7 +229,7 @@ package "domain.promotion" {
     - status : PromotionStatus
     - createdAt : LocalDateTime
     + archive() : void
-    + withDetails(title, description, targetMonth) : Promotion
+    + withDetails(details : PromotionRequest) : Promotion
   }
   enum PromotionStatus {
     SCHEDULED

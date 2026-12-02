@@ -2,13 +2,13 @@ package com.flyres.ui.view.offers;
 
 import com.flyres.common.exception.AccessDeniedException;
 import com.flyres.domain.promotion.Promotion;
+import com.flyres.ui.component.OfferCard;
 import com.flyres.ui.component.Toasts;
 import com.flyres.ui.navigation.ViewContext;
 import com.flyres.ui.navigation.ViewId;
 import com.flyres.ui.view.search.FlightSearchViewController;
 import java.util.List;
 import javafx.fxml.FXML;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 
@@ -32,31 +32,15 @@ public class OffersViewController {
                 empty.getStyleClass().add("empty-state");
                 offersList.getChildren().add(empty);
             } else {
-                offers.forEach(promotion -> offersList.getChildren().add(card(promotion)));
+                offers.forEach(promotion -> offersList.getChildren().add(OfferCard.create(promotion, this::findFlights)));
             }
         } catch (AccessDeniedException e) {
             Toasts.error(offersList, e.getMessage());
         }
     }
 
-    private VBox card(Promotion promotion) {
-        VBox card = new VBox(8);
-        card.getStyleClass().addAll("card", "offer-card");
-        Label title = new Label(promotion.getTitle());
-        title.getStyleClass().add("offer-title");
-        Label description = new Label(promotion.getDescription());
-        description.getStyleClass().add("offer-description");
-        description.setWrapText(true);
-        Label rule = new Label(promotion.getDiscountPercent() + "% off"
-                + (promotion.getOriginCode() == null ? " eligible flights"
-                : " " + promotion.getOriginCode() + " ↔ " + promotion.getDestinationCode()));
-        rule.getStyleClass().add("offer-title");
-        Button findFlights = new Button("Find flights");
-        findFlights.setOnAction(event -> {
-            FlightSearchViewController search = context.router().goTo(ViewId.FLIGHT_SEARCH);
-            search.searchForPromotion(promotion);
-        });
-        card.getChildren().addAll(title, description, rule, findFlights);
-        return card;
+    private void findFlights(Promotion promotion) {
+        FlightSearchViewController search = context.router().goTo(ViewId.FLIGHT_SEARCH);
+        search.searchForPromotion(promotion);
     }
 }

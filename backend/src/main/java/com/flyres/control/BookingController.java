@@ -22,9 +22,6 @@ import com.flyres.repository.FlightRepository;
 import com.flyres.repository.ReservationRepository;
 import com.flyres.repository.SeatRepository;
 import com.flyres.repository.UserRepository;
-import com.flyres.repository.PromotionRepository;
-import com.flyres.domain.promotion.Promotion;
-import java.time.YearMonth;
 import com.flyres.data.TransactionRunner;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -74,17 +71,11 @@ public final class BookingController {
     private final TransactionRunner transactions;
     private final Clock clock;
     private final ConfirmationCodeGenerator codes;
-    private final PromotionRepository promotions;
+    private final PromotionController promotions;
 
     public BookingController(ReservationRepository reservations, SeatRepository seats, FlightRepository flights,
-                             UserRepository users, PaymentController payments, TransactionRunner transactions,
-                             Clock clock, Random random) {
-        this(reservations, seats, flights, users, payments, transactions, clock, random, null);
-    }
-
-    public BookingController(ReservationRepository reservations, SeatRepository seats, FlightRepository flights,
-                             UserRepository users, PaymentController payments, TransactionRunner transactions,
-                             Clock clock, Random random, PromotionRepository promotions) {
+                             UserRepository users, PaymentController payments, PromotionController promotions,
+                             TransactionRunner transactions, Clock clock, Random random) {
         this.reservations = Objects.requireNonNull(reservations);
         this.seats = Objects.requireNonNull(seats);
         this.flights = Objects.requireNonNull(flights);
@@ -93,7 +84,7 @@ public final class BookingController {
         this.transactions = Objects.requireNonNull(transactions);
         this.clock = Objects.requireNonNull(clock);
         this.codes = new ConfirmationCodeGenerator(random);
-        this.promotions = promotions;
+        this.promotions = Objects.requireNonNull(promotions);
     }
 
     /**
@@ -235,19 +226,13 @@ public final class BookingController {
                     ? "This customer already has a seat on this flight."
                     : "You already have a seat on this flight.");
         }
-        long payable = flight.getPriceCents();
-        if (request.promotionId() != null) {
-            if (promotions == null) throw new BookingException("Promotions are not available.");
-            Promotion promotion = promotions.findDeliveredPromotions(request.customerId(), YearMonth.now(clock)).stream()
-                    .filter(candidate -> candidate.getId() == request.promotionId())
-                    .filter(candidate -> candidate.appliesTo(flight.getRoute().origin().code(),
-                            flight.getRoute().destination().code()))
-                    .findFirst().orElseThrow(() -> new BookingException("That offer is no longer available for this flight."));
-            payable = promotion.discountedPrice(payable);
-        }
+        // A monthly offer lowers the fare; the reservation stores what was actually paid (ADR-0024).
+        long payable = request.promotionId() == null
+                ? flight.getPriceCents()
+                : promotions.discountedFare(request.customerId(), flight, request.promotionId());
         if (payable != request.expectedPriceCents()) {
-            String currentPrice = BigDecimal.valueOf(flight.getPriceCents(), 2).toPlainString();
-            throw new BookingException("The fare or offer changed from $" + currentPrice + ". Review and try again.");
+            String currentPrice = BigDecimal.valueOf(payable, 2).toPlainString();
+            throw new BookingException("The fare changed to $" + currentPrice + ". Review and try again.");
         }
 
         Payment payment = payments.processPayment(actor, request.payment(), payable);

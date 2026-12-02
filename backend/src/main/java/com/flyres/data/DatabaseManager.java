@@ -98,7 +98,10 @@ public final class DatabaseManager implements AutoCloseable {
         return database;
     }
 
-    /** Adds structured offer rules to databases created by earlier FlyRes versions. */
+    /**
+     * Adds the discount columns (FLY-22) to a promotions table created before them, so an existing database keeps
+     * working. Safe to run on every launch: it only adds columns that are missing. See ADR-0024.
+     */
     private void migratePromotionDiscounts() {
         try (Statement statement = connection.createStatement()) {
             boolean discount = false;
@@ -112,9 +115,16 @@ public final class DatabaseManager implements AutoCloseable {
                     destination |= "destination_code".equals(name);
                 }
             }
-            if (!discount) statement.execute("ALTER TABLE promotions ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0");
-            if (!origin) statement.execute("ALTER TABLE promotions ADD COLUMN origin_code TEXT");
-            if (!destination) statement.execute("ALTER TABLE promotions ADD COLUMN destination_code TEXT");
+            if (!discount) {
+                statement.execute("ALTER TABLE promotions ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0 "
+                        + "CHECK (discount_percent BETWEEN 0 AND 90)");
+            }
+            if (!origin) {
+                statement.execute("ALTER TABLE promotions ADD COLUMN origin_code TEXT");
+            }
+            if (!destination) {
+                statement.execute("ALTER TABLE promotions ADD COLUMN destination_code TEXT");
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not upgrade the promotion rules in the FlyRes database", e);
         }

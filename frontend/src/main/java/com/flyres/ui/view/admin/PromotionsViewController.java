@@ -17,6 +17,7 @@ import com.flyres.domain.promotion.PromotionRequest;
 import com.flyres.domain.promotion.PromotionStatus;
 import com.flyres.ui.component.ConfirmDialog;
 import com.flyres.ui.component.FormValidator;
+import com.flyres.ui.component.OfferCard;
 import com.flyres.ui.component.Toasts;
 import com.flyres.ui.navigation.ViewContext;
 import java.time.Clock;
@@ -47,6 +48,7 @@ public class PromotionsViewController {
     @FXML private TableColumn<PromotionOverview, String> titleColumn;
     @FXML private TableColumn<PromotionOverview, String> monthColumn;
     @FXML private TableColumn<PromotionOverview, String> statusColumn;
+    @FXML private TableColumn<PromotionOverview, String> offerColumn;
     @FXML private TableColumn<PromotionOverview, String> deliveriesColumn;
     @FXML private Button newButton;
     @FXML private Button editButton;
@@ -112,6 +114,8 @@ public class PromotionsViewController {
                 MONTH_LABEL.format(cell.getValue().promotion().getTargetMonth())));
         statusColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 statusLabel(cell.getValue().promotion().getStatus())));
+        offerColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                OfferCard.ruleText(cell.getValue().promotion())));
         deliveriesColumn.setCellValueFactory(cell -> {
             int count = cell.getValue().deliveryCount();
             return new ReadOnlyStringWrapper("Seen by " + count + (count == 1 ? " customer" : " customers"));
