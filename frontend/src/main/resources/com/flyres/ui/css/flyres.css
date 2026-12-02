@@ -175,6 +175,27 @@
     -fx-pref-width: 320px;
 }
 
+/* ---------- Home dashboards (FLY-25) ---------- */
+
+.home-greeting {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.stat-card {
+    -fx-spacing: 8px;
+}
+
+.stat-label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.stat-value {
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-accent-fg;
+}
+
 .card-header {
     -fx-alignment: center-left;
     -fx-spacing: 16px;

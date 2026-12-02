@@ -675,9 +675,9 @@ class FlightManagementControllerTest {
         List<FlightSummary> scheduled = management.listFlights(admin, today, today.plusDays(30),
                 FlightStatusFilter.SCHEDULED);
 
-        assertEquals(16, all.size());
+        assertEquals(17, all.size());
         assertEquals(List.of("F8603"), archived.stream().map(s -> s.flight().getFlightNumber()).toList());
-        assertEquals(15, scheduled.size());
+        assertEquals(16, scheduled.size());
         List<LocalDateTime> departures = all.stream().map(s -> s.flight().getDepartureTime()).toList();
         assertEquals(departures.stream().sorted().toList(), departures);
     }

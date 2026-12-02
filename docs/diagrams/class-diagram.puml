@@ -814,6 +814,12 @@ package "com.flyres.ui.view.account" {
   }
 }
 
+package "com.flyres.ui.view.home" {
+  class HomeViewController <<boundary>> {
+    + HomeViewController(context : ViewContext)
+  }
+}
+
 package "com.flyres.ui.view.admin" {
   class AircraftViewController <<boundary>> {
     + AircraftViewController(context : ViewContext)
@@ -827,6 +833,7 @@ package "com.flyres.ui.view.admin" {
   }
   class PromotionsViewController <<boundary>> {
     + PromotionsViewController(context : ViewContext)
+    + startNewPromotion() : void
   }
   class FlightFormViewController <<boundary>> {
     + FlightFormViewController(context : ViewContext)
@@ -1074,6 +1081,17 @@ OffersViewController ..> OfferCard
 OfferCard ..> Promotion
 SceneRouter ..> PromotionController : getPromotionsForLogin
 SceneRouter ..> OffersDialog : displays once after login
+' FLY-25: role-based Home dashboards (ADR-0026); reads only
+HomeViewController --> ViewContext
+HomeViewController --> FlightTable : departing today
+HomeViewController ..> BookingController : listMyReservations
+HomeViewController ..> PromotionController : listMyPromotions, listPromotions
+HomeViewController ..> FlightSearchController : getSchedule
+HomeViewController ..> FlightManagementController : listFlights
+HomeViewController ..> TripDetailsViewController : showTrip
+HomeViewController ..> CustomerListViewController : restoreSearch
+HomeViewController ..> FlightFormViewController : newFlight
+HomeViewController ..> PromotionsViewController : startNewPromotion
 ' FLY-22: monthly offers at payment (ADR-0024)
 BookingController --> PromotionController : discountedFare
 PaymentViewController ..> PromotionController : listApplicablePromotions

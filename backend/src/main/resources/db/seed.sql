@@ -63,7 +63,9 @@ INSERT INTO flights (id, flight_number, route_id, aircraft_id, departure_time, a
     (13, 'AC211',  1,  1, strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+7 days',  '+07:00'), strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+7 days',  '+08:30'), 17900, 'SCHEDULED'),
     (14, 'AC214',  2,  1, strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+7 days',  '+18:00'), strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+7 days',  '+19:30'), 17900, 'SCHEDULED'),
     (15, 'WS101',  3,  3, strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+14 days', '+08:15'), strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+14 days', '+12:10'), 30900, 'SCHEDULED'),
-    (16, 'F8603',  3,  5, strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+9 days',  '+06:45'), strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+9 days',  '+10:40'), 21900, 'ARCHIVED');
+    (16, 'F8603',  3,  5, strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+9 days',  '+06:45'), strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', 'start of day', '+9 days',  '+10:40'), 21900, 'ARCHIVED'),
+    -- Leaves three hours after the database is created, so the Home dashboards have a flight "departing today" (FLY-25).
+    (17, 'WS3299', 5,  4, strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', '+3 hours'), strftime('%Y-%m-%dT%H:%M', 'now', 'localtime', '+3 hours', '+50 minutes'), 11900, 'SCHEDULED');
 
 -- One seat per position in each flight's aircraft layout: 1A, 1B, ... (same rule as createFlight).
 WITH RECURSIVE

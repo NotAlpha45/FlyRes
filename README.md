@@ -246,7 +246,7 @@ The seed data creates these accounts. They are demo values for a local course pr
 | Customer | `maya@example.com` | `Customer#2026` |
 | Customer | `omar@example.com` | `Customer#2026` |
 
-The seed also adds 7 Canadian airports, 3 airlines, 5 aircraft and 16 flights over the next two weeks (one of them archived). It includes a few bookings for Maya and Omar, and promotions for this month and next. Three of this month's four promotions are route discounts (Calgary–Vancouver, Toronto–Montréal, Calgary–Edmonton) that a customer can apply at payment once they have received them. Flight dates are relative to the day the database is created, so reset the database if the demo flights have departed.
+The seed also adds 7 Canadian airports, 3 airlines, 5 aircraft and 17 flights over the next two weeks (one of them archived, one leaving three hours after the database is created). It includes a few bookings for Maya and Omar, and promotions for this month and next. Three of this month's four promotions are route discounts (Calgary–Vancouver, Toronto–Montréal, Calgary–Edmonton) that a customer can apply at payment once they have received them. Flight dates are relative to the day the database is created, so reset the database if the demo flights have departed.
 
 ### Demo cards
 

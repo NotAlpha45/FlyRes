@@ -1,13 +1,112 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.flyres.ui.component.FlightTable?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- Placeholder home screen; each role gets its own dashboard in later issues. -->
-<VBox xmlns:fx="http://javafx.com/fxml" styleClass="page">
-    <VBox styleClass="card">
-        <Label text="Welcome to FlyRes" styleClass="card-title"/>
-        <Label text="Search flights, book seats and manage your trips. Screens arrive with their issues."
-               wrapText="true" styleClass="text-muted"/>
+<!-- Home: one dashboard per role (FLY-25, ADR-0026). Only the signed-in role's section is shown and loaded. -->
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.flyres.ui.view.home.HomeViewController"
+      styleClass="page">
+
+    <Label fx:id="greeting" styleClass="home-greeting"/>
+
+    <!-- Customer -->
+    <VBox fx:id="customerHome" styleClass="page" visible="false" managed="false">
+        <VBox styleClass="card">
+            <Label text="Your next trip" styleClass="card-title"/>
+            <VBox fx:id="nextTripBox" styleClass="detail-item">
+                <Label fx:id="nextTripRoute" styleClass="flight-route"/>
+                <HBox styleClass="detail-row">
+                    <VBox styleClass="detail-item">
+                        <Label text="Departure" styleClass="text-muted"/>
+                        <Label fx:id="nextTripDeparture" styleClass="detail-value"/>
+                    </VBox>
+                    <VBox styleClass="detail-item">
+                        <Label text="Seat" styleClass="text-muted"/>
+                        <Label fx:id="nextTripSeat" styleClass="detail-value"/>
+                    </VBox>
+                    <VBox styleClass="detail-item">
+                        <Label text="Booking reference" styleClass="text-muted"/>
+                        <Label fx:id="nextTripCode" styleClass="detail-value"/>
+                    </VBox>
+                </HBox>
+                <HBox styleClass="button-row">
+                    <Button text="View trip" onAction="#onViewNextTrip" styleClass="accent"/>
+                </HBox>
+            </VBox>
+            <VBox fx:id="noTripBox" styleClass="detail-item">
+                <Label text="You have no upcoming trips." styleClass="empty-state"/>
+                <HBox styleClass="button-row">
+                    <Button text="Search flights" onAction="#onSearchFlights" styleClass="accent"/>
+                </HBox>
+            </VBox>
+        </VBox>
+        <HBox styleClass="card-row">
+            <VBox styleClass="card,stat-card" HBox.hgrow="ALWAYS">
+                <Label text="Upcoming trips" styleClass="stat-label"/>
+                <Label fx:id="upcomingCount" styleClass="stat-value"/>
+                <Hyperlink text="Open My trips" onAction="#onMyTrips"/>
+            </VBox>
+            <VBox styleClass="card,stat-card" HBox.hgrow="ALWAYS">
+                <Label text="Offers this month" styleClass="stat-label"/>
+                <Label fx:id="offersCount" styleClass="stat-value"/>
+                <Hyperlink text="Open Offers" onAction="#onOffers"/>
+            </VBox>
+        </HBox>
+    </VBox>
+
+    <!-- Flight agent -->
+    <VBox fx:id="agentHome" styleClass="page" visible="false" managed="false">
+        <VBox styleClass="card">
+            <Label text="Find a customer" styleClass="card-title"/>
+            <HBox styleClass="button-row">
+                <TextField fx:id="customerQuery" promptText="Name or email" HBox.hgrow="ALWAYS"
+                           onAction="#onFindCustomer"/>
+                <Button text="Search" onAction="#onFindCustomer" styleClass="accent"/>
+            </HBox>
+        </VBox>
+        <VBox styleClass="card">
+            <HBox styleClass="card-header">
+                <Label text="Departing today" styleClass="card-title"/>
+                <Hyperlink text="Open the schedule" onAction="#onSchedule"/>
+            </HBox>
+            <FlightTable fx:id="departingToday"/>
+        </VBox>
+    </VBox>
+
+    <!-- Administrator -->
+    <VBox fx:id="adminHome" styleClass="page" visible="false" managed="false">
+        <HBox styleClass="card-row">
+            <VBox styleClass="card,stat-card" HBox.hgrow="ALWAYS">
+                <Label text="Departing today" styleClass="stat-label"/>
+                <Label fx:id="todayCount" styleClass="stat-value"/>
+            </VBox>
+            <VBox styleClass="card,stat-card" HBox.hgrow="ALWAYS">
+                <Label fx:id="upcomingFlightsLabel" styleClass="stat-label"/>
+                <Label fx:id="upcomingFlightsCount" styleClass="stat-value"/>
+                <Hyperlink text="Open Flights" onAction="#onManageFlights"/>
+            </VBox>
+            <VBox styleClass="card,stat-card" HBox.hgrow="ALWAYS">
+                <Label fx:id="promotionsThisMonthLabel" styleClass="stat-label"/>
+                <Label fx:id="promotionsThisMonth" styleClass="stat-value"/>
+            </VBox>
+            <VBox styleClass="card,stat-card" HBox.hgrow="ALWAYS">
+                <Label fx:id="promotionsNextMonthLabel" styleClass="stat-label"/>
+                <Label fx:id="promotionsNextMonth" styleClass="stat-value"/>
+                <Hyperlink text="Open Promotions" onAction="#onPromotions"/>
+            </VBox>
+        </HBox>
+        <VBox styleClass="card">
+            <Label text="Quick actions" styleClass="card-title"/>
+            <HBox styleClass="button-row">
+                <Button text="New flight" onAction="#onNewFlight" styleClass="accent"/>
+                <Button text="New promotion" onAction="#onNewPromotion"/>
+            </HBox>
+        </VBox>
     </VBox>
 </VBox>
