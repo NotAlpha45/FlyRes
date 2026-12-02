@@ -220,6 +220,39 @@ package "domain.booking" {
   }
 }
 
+package "domain.promotion" {
+  class Promotion <<entity>> {
+    - id : long
+    - title : String
+    - description : String
+    - targetMonth : YearMonth
+    - status : PromotionStatus
+    - createdAt : LocalDateTime
+    + archive() : void
+    + withDetails(details : PromotionRequest) : Promotion
+  }
+  enum PromotionStatus {
+    SCHEDULED
+    ARCHIVED
+  }
+  class PromotionDelivery <<entity>> {
+    id : long
+    promotionId : long
+    customerId : long
+    deliveryMonth : YearMonth
+    deliveredAt : LocalDateTime
+  }
+  class PromotionRequest <<record>> {
+    title : String
+    description : String
+    targetMonth : YearMonth
+  }
+  class PromotionOverview <<record>> {
+    promotion : Promotion
+    deliveryCount : int
+  }
+}
+
 ' ---------- Inheritance (User hierarchy) ----------
 User <|-- Customer
 User <|-- FlightAgent
@@ -259,6 +292,9 @@ MyTrips o-- "*" ReservationSummary
 CustomerProfile --> "1" Customer
 CustomerProfile o-- "*" ReservationSummary
 CustomerProfile o-- "*" PaymentRecord
+PromotionDelivery --> "1" Promotion
+Promotion --> "1" PromotionStatus
+PromotionOverview --> "1" Promotion
 
 note bottom of Reservation
   State pattern: every status change is a method;

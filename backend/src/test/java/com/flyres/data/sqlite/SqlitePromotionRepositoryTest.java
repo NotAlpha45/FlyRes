@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flyres.data.DatabaseManager;
 import com.flyres.domain.promotion.Promotion;
+import com.flyres.domain.promotion.PromotionDelivery;
 import com.flyres.domain.promotion.PromotionRequest;
 import com.flyres.domain.promotion.PromotionStatus;
 import java.time.LocalDateTime;
@@ -60,5 +61,33 @@ class SqlitePromotionRepositoryTest {
         assertEquals(PromotionStatus.ARCHIVED, repository.findById(inserted.getId()).orElseThrow().getStatus());
         assertEquals(0, repository.countDeliveries(inserted.getId()));
         assertFalse(repository.findById(999).isPresent());
+    }
+
+    @Test
+    void deliveryQueries_recordOnceAndHideArchivedPromotions() {
+        YearMonth current = YearMonth.now();
+        PromotionDelivery inserted = repository.insert(new PromotionDelivery(0, 1, 3, current,
+                LocalDateTime.now().withNano(0)));
+
+        assertTrue(inserted.id() > 0);
+        assertTrue(repository.existsForCustomerAndMonth(3, current));
+        assertEquals(1, repository.findDeliveredPromotions(3, current).size());
+        assertEquals(List.of(1L, 2L, 3L, 4L),
+                repository.findScheduledForMonth(current).stream().map(Promotion::getId).toList());
+
+        repository.markArchived(1);
+
+        assertTrue(repository.findDeliveredPromotions(3, current).isEmpty());
+        assertEquals(1, repository.countDeliveries(1));
+    }
+
+    @Test
+    void deliverySet_existsOnlyForThatCustomerAndMonth() {
+        YearMonth current = YearMonth.now();
+        repository.insert(new PromotionDelivery(0, 1, 3, current, LocalDateTime.now().withNano(0)));
+
+        assertTrue(repository.existsForCustomerAndMonth(3, current));
+        assertFalse(repository.existsForCustomerAndMonth(4, current));
+        assertFalse(repository.existsForCustomerAndMonth(3, current.plusMonths(1)));
     }
 }

@@ -71,10 +71,11 @@ public final class BookingController {
     private final TransactionRunner transactions;
     private final Clock clock;
     private final ConfirmationCodeGenerator codes;
+    private final PromotionController promotions;
 
     public BookingController(ReservationRepository reservations, SeatRepository seats, FlightRepository flights,
-                             UserRepository users, PaymentController payments, TransactionRunner transactions,
-                             Clock clock, Random random) {
+                             UserRepository users, PaymentController payments, PromotionController promotions,
+                             TransactionRunner transactions, Clock clock, Random random) {
         this.reservations = Objects.requireNonNull(reservations);
         this.seats = Objects.requireNonNull(seats);
         this.flights = Objects.requireNonNull(flights);
@@ -83,6 +84,7 @@ public final class BookingController {
         this.transactions = Objects.requireNonNull(transactions);
         this.clock = Objects.requireNonNull(clock);
         this.codes = new ConfirmationCodeGenerator(random);
+        this.promotions = Objects.requireNonNull(promotions);
     }
 
     /**
@@ -224,13 +226,17 @@ public final class BookingController {
                     ? "This customer already has a seat on this flight."
                     : "You already have a seat on this flight.");
         }
-        if (flight.getPriceCents() != request.expectedPriceCents()) {
-            String currentPrice = BigDecimal.valueOf(flight.getPriceCents(), 2).toPlainString();
+        // A monthly offer lowers the fare; the reservation stores what was actually paid (ADR-0024).
+        long payable = request.promotionId() == null
+                ? flight.getPriceCents()
+                : promotions.discountedFare(request.customerId(), flight, request.promotionId());
+        if (payable != request.expectedPriceCents()) {
+            String currentPrice = BigDecimal.valueOf(payable, 2).toPlainString();
             throw new BookingException("The fare changed to $" + currentPrice + ". Review and try again.");
         }
 
-        Payment payment = payments.processPayment(actor, request.payment(), flight.getPriceCents());
-        Reservation reservation = Reservation.pending(request.customerId(), seat, flight, flight.getPriceCents());
+        Payment payment = payments.processPayment(actor, request.payment(), payable);
+        Reservation reservation = Reservation.pending(request.customerId(), seat, flight, payable);
         reservation.confirm(codes.next(reservations), now);
         Reservation saved = reservations.insert(reservation);
         Payment recorded = payments.recordPayment(saved.getId(), payment);

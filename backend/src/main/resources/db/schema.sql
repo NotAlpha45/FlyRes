@@ -116,7 +116,11 @@ CREATE TABLE promotions (
     description  TEXT    NOT NULL,
     target_month TEXT    NOT NULL CHECK (target_month GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
     status       TEXT    NOT NULL CHECK (status IN ('SCHEDULED', 'ARCHIVED')),
-    created_at   TEXT    NOT NULL
+    created_at   TEXT    NOT NULL,
+    -- 0 means an informational promotion. With a discount, both codes blank means any route (ADR-0024).
+    discount_percent INTEGER NOT NULL DEFAULT 0 CHECK (discount_percent BETWEEN 0 AND 90),
+    origin_code      TEXT,
+    destination_code TEXT
 );
 
 CREATE INDEX ix_promotions_month ON promotions (target_month, status);

@@ -29,7 +29,7 @@ After every feature merge into `master`:
 - [ ] **Use cases:** mark the use case "Done" in §3.2, and update the diagram if a requirement changed.
 - [ ] **Class views:** add new public classes and control methods to the matching `class-design-*.puml`.
 - [ ] **Package diagram:** add new packages or classes.
-- [ ] **Sequences:** add or replace a sequence if the feature is a major use case (archive flight, promotions).
+- [ ] **Sequences:** add or replace a sequence if the feature is a major use case (archive flight).
 - [ ] **State diagrams:** update them if a state machine changed.
 - [ ] **Traceability (§9):** add a row with the boundary, control method, entities, diagrams and ADR link.
 - [ ] **ADR table (§11):** add a row for the feature's ADR.
@@ -58,9 +58,9 @@ In the use-case scenarios (§4), candidate classes are `<ins>Class</ins>` (singl
 | A | Introduction, processes, 4 activity diagrams (login, browse and select, book, pay) | Done |
 | B | Use-case diagram (all §3.1–3.7 requirements) | Done; status column follows the features |
 | C | 3 scenarios with underlined candidate classes and operations | Done: Book a flight, Cancel a reservation, Create customer profile. Swap in *Remove outdated flight* after FLY-20. |
-| D | 4 sequence diagrams (5 drawn) | Done: search, book, cancel, login, add flight. Add archive flight (FLY-20) and promotions on login (FLY-22). |
-| E | System, payment and reservation state diagrams | Done; the system diagram marks promotions as planned |
-| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including `FlightManagementController` (FLY-17–19) and account self-service (FLY-26); add `PromotionController` and promotion entities when built |
+| D | 4 sequence diagrams (6 drawn) | Done: search, book, cancel, login, add flight and monthly promotions. Add archive flight (FLY-20). |
+| E | System, payment and reservation state diagrams | Done; the system diagram includes the monthly promotions check |
+| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including promotion management and delivery (FLY-21/22) |
 | G | Package diagram with layers and rules | Done |
 | — | Traceability table, NFRs, ADR index | Done for current code |
 | — | PDF export (`FlyRes-Design-Document.pdf`) | **Open**: choose the Markdown-to-PDF tool at the final pass |

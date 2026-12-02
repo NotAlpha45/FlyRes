@@ -136,4 +136,28 @@ class DatabaseManagerTest {
             }
         }
     }
+
+    @Test
+    void openFile_promotionsWithoutDiscountColumns_addsThemAndKeepsRows() throws SQLException {
+        Path file = tempDir.resolve("before-fly-22.db");
+        DatabaseManager.openFile(file).close();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+             Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE promotions DROP COLUMN discount_percent");
+            statement.execute("ALTER TABLE promotions DROP COLUMN origin_code");
+            statement.execute("ALTER TABLE promotions DROP COLUMN destination_code");
+        }
+
+        try (DatabaseManager upgraded = DatabaseManager.openFile(file);
+             Statement statement = upgraded.getConnection().createStatement();
+             ResultSet row = statement.executeQuery(
+                     "SELECT count(*), sum(discount_percent), count(origin_code) FROM promotions")) {
+            row.next();
+            assertEquals(7, row.getInt(1));
+            assertEquals(0, row.getInt(2));
+            assertEquals(0, row.getInt(3));
+        }
+        // A second launch finds the columns and changes nothing.
+        DatabaseManager.openFile(file).close();
+    }
 }

@@ -1,6 +1,9 @@
 package com.flyres.ui.view.admin;
 
 import static com.flyres.control.PromotionController.DESCRIPTION;
+import static com.flyres.control.PromotionController.DISCOUNT;
+import static com.flyres.control.PromotionController.DESTINATION;
+import static com.flyres.control.PromotionController.ORIGIN;
 import static com.flyres.control.PromotionController.TARGET_MONTH;
 import static com.flyres.control.PromotionController.TITLE;
 
@@ -14,6 +17,7 @@ import com.flyres.domain.promotion.PromotionRequest;
 import com.flyres.domain.promotion.PromotionStatus;
 import com.flyres.ui.component.ConfirmDialog;
 import com.flyres.ui.component.FormValidator;
+import com.flyres.ui.component.OfferCard;
 import com.flyres.ui.component.Toasts;
 import com.flyres.ui.navigation.ViewContext;
 import java.time.Clock;
@@ -44,6 +48,7 @@ public class PromotionsViewController {
     @FXML private TableColumn<PromotionOverview, String> titleColumn;
     @FXML private TableColumn<PromotionOverview, String> monthColumn;
     @FXML private TableColumn<PromotionOverview, String> statusColumn;
+    @FXML private TableColumn<PromotionOverview, String> offerColumn;
     @FXML private TableColumn<PromotionOverview, String> deliveriesColumn;
     @FXML private Button newButton;
     @FXML private Button editButton;
@@ -58,6 +63,12 @@ public class PromotionsViewController {
     @FXML private Label descriptionError;
     @FXML private ComboBox<YearMonth> targetMonthBox;
     @FXML private Label targetMonthError;
+    @FXML private TextField discountField;
+    @FXML private Label discountError;
+    @FXML private TextField originCodeField;
+    @FXML private Label originCodeError;
+    @FXML private TextField destinationCodeField;
+    @FXML private Label destinationCodeError;
     @FXML private Label currentMonthNote;
     @FXML private Button saveButton;
     @FXML private Button cancelButton;
@@ -75,7 +86,10 @@ public class PromotionsViewController {
         form = new FormValidator()
                 .field(TITLE, titleField, titleError)
                 .field(DESCRIPTION, descriptionField, descriptionError)
-                .field(TARGET_MONTH, targetMonthBox, targetMonthError);
+                .field(TARGET_MONTH, targetMonthBox, targetMonthError)
+                .field(DISCOUNT, discountField, discountError)
+                .field(ORIGIN, originCodeField, originCodeError)
+                .field(DESTINATION, destinationCodeField, destinationCodeError);
 
         YearMonth current = YearMonth.now(Clock.systemDefaultZone());
         List<YearMonth> formMonths = monthRange(current);
@@ -100,6 +114,8 @@ public class PromotionsViewController {
                 MONTH_LABEL.format(cell.getValue().promotion().getTargetMonth())));
         statusColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 statusLabel(cell.getValue().promotion().getStatus())));
+        offerColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                OfferCard.ruleText(cell.getValue().promotion())));
         deliveriesColumn.setCellValueFactory(cell -> {
             int count = cell.getValue().deliveryCount();
             return new ReadOnlyStringWrapper("Seen by " + count + (count == 1 ? " customer" : " customers"));
@@ -140,6 +156,9 @@ public class PromotionsViewController {
         titleField.clear();
         descriptionField.clear();
         targetMonthBox.setValue(YearMonth.now(Clock.systemDefaultZone()));
+        discountField.setText("0");
+        originCodeField.clear();
+        destinationCodeField.clear();
         form.clearErrors();
         showForm(true);
         titleField.requestFocus();
@@ -156,6 +175,9 @@ public class PromotionsViewController {
         titleField.setText(promotion.getTitle());
         descriptionField.setText(promotion.getDescription());
         targetMonthBox.setValue(promotion.getTargetMonth());
+        discountField.setText(Integer.toString(promotion.getDiscountPercent()));
+        originCodeField.setText(promotion.getOriginCode() == null ? "" : promotion.getOriginCode());
+        destinationCodeField.setText(promotion.getDestinationCode() == null ? "" : promotion.getDestinationCode());
         form.clearErrors();
         showForm(true);
         titleField.requestFocus();
@@ -164,8 +186,15 @@ public class PromotionsViewController {
     @FXML
     private void onSave() {
         form.clearErrors();
+        int discountPercent;
+        try {
+            discountPercent = Integer.parseInt(discountField.getText().strip());
+        } catch (RuntimeException e) {
+            form.showError(DISCOUNT, "Enter a whole-number percentage from 0 to 90.");
+            return;
+        }
         PromotionRequest request = new PromotionRequest(titleField.getText(), descriptionField.getText(),
-                targetMonthBox.getValue());
+                targetMonthBox.getValue(), discountPercent, originCodeField.getText(), destinationCodeField.getText());
         try {
             if (editingId == null) {
                 context.backend().promotions().createPromotion(context.session().requireUser(), request);

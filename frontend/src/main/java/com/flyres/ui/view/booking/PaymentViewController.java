@@ -11,6 +11,7 @@ import com.flyres.domain.booking.PaymentDetails;
 import com.flyres.domain.flight.Flight;
 import com.flyres.domain.flight.SearchCriteria;
 import com.flyres.domain.flight.Seat;
+import com.flyres.domain.promotion.Promotion;
 import com.flyres.domain.user.Customer;
 import com.flyres.ui.component.Formats;
 import com.flyres.ui.component.PaymentForm;
@@ -21,6 +22,7 @@ import com.flyres.ui.view.search.FlightDetailsViewController;
 import com.flyres.ui.view.search.FlightSearchViewController;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 
 /** Payment form and trip summary for the chosen seat. */
@@ -40,6 +42,8 @@ public final class PaymentViewController {
     private PaymentForm paymentForm;
     @FXML
     private Button payButton;
+    @FXML
+    private ComboBox<Promotion> offerBox;
 
     private final ViewContext context;
     private Flight flight;
@@ -60,11 +64,22 @@ public final class PaymentViewController {
         routeLabel.setText(flight.getRoute().origin().code() + " → " + flight.getRoute().destination().code());
         departureLabel.setText(Formats.dateTime(flight.getDepartureTime()));
         seatLabel.setText("Seat " + seat.label());
-        totalLabel.setText(Formats.money(flight.getPriceCents()));
+        long customerId = context.session().bookingFor().map(Customer::getId)
+                .orElse(context.session().requireUser().getId());
+        offerBox.getItems().setAll(context.backend().promotions().listApplicablePromotions(
+                context.session().requireUser(), customerId, flight));
+        offerBox.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(Promotion offer) {
+                return offer == null ? "No offer" : offer.getTitle() + " · " + offer.getDiscountPercent() + "% off";
+            }
+            @Override public Promotion fromString(String text) { return null; }
+        });
+        offerBox.valueProperty().addListener((observable, oldValue, newValue) -> updatePrice());
+        offerBox.getSelectionModel().selectFirst();
         // Prefilled with the traveller's name; an agent may type a different cardholder.
         paymentForm.setCardholderName(context.session().bookingFor().map(Customer::getFullName)
                 .orElse(context.session().requireUser().getFullName()));
-        payButton.setText("Pay " + Formats.money(flight.getPriceCents()));
+        updatePrice();
     }
 
     @FXML
@@ -86,8 +101,11 @@ public final class PaymentViewController {
             // The traveller: the customer an agent is booking for, otherwise the logged-in customer.
             long customerId = context.session().bookingFor().map(Customer::getId)
                     .orElse(context.session().requireUser().getId());
+            Promotion offer = offerBox.getValue();
+            long amount = offer == null ? flight.getPriceCents() : offer.discountedPrice(flight.getPriceCents());
             BookingConfirmation booking = context.backend().booking().book(context.session().requireUser(),
-                    new BookingRequest(customerId, flight.getId(), seat.id(), flight.getPriceCents(), details));
+                    new BookingRequest(customerId, flight.getId(), seat.id(), amount, details,
+                            offer == null ? null : offer.getId()));
             booked = true;
             BookingConfirmationViewController confirmation = context.router().goTo(ViewId.BOOKING_CONFIRMATION);
             confirmation.showReservation(booking.reservation(), booking.payment().getCardLast4());
@@ -123,6 +141,14 @@ public final class PaymentViewController {
         if (returnTo != null) {
             search.restore(returnTo);
         }
+    }
+
+    private void updatePrice() {
+        if (flight == null) return;
+        Promotion offer = offerBox.getValue();
+        long amount = offer == null ? flight.getPriceCents() : offer.discountedPrice(flight.getPriceCents());
+        totalLabel.setText(Formats.money(amount));
+        payButton.setText("Pay " + Formats.money(amount));
     }
 
 }

@@ -2,10 +2,13 @@ package com.flyres.ui.navigation;
 
 import com.flyres.FlyResBackend;
 import com.flyres.domain.user.Customer;
+import com.flyres.domain.user.Role;
 import com.flyres.domain.user.User;
 import com.flyres.ui.AppSession;
+import com.flyres.ui.component.OffersDialog;
 import com.flyres.ui.component.Toasts;
 import com.flyres.ui.view.customers.CustomerProfileViewController;
+import com.flyres.ui.view.search.FlightSearchViewController;
 import com.flyres.ui.view.shell.AppShellViewController;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -97,6 +100,17 @@ public final class SceneRouter {
             goTo(view);
         });
         goTo(ViewId.HOME);
+        if (user.hasRole(Role.CUSTOMER)) {
+            var offers = context.backend().promotions().getPromotionsForLogin(user);
+            if (!offers.isEmpty()) {
+                OffersDialog.show(page, offers, this::findFlightsForOffer);
+            }
+        }
+    }
+
+    private void findFlightsForOffer(com.flyres.domain.promotion.Promotion promotion) {
+        FlightSearchViewController search = goTo(ViewId.FLIGHT_SEARCH);
+        search.searchForPromotion(promotion);
     }
 
     /** Shows the logged-in user's current name in the top bar, e.g. after they edit their own profile. */

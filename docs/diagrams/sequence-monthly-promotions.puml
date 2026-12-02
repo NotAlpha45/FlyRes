@@ -1,0 +1,53 @@
+@startuml sequence-monthly-promotions
+!include style.iuml
+title Sequence 6: Show monthly promotions on customer login
+autonumber
+hide footbox
+
+actor Customer as C
+boundary "LoginViewController" as Login <<boundary>>
+participant "SceneRouter" as Router
+participant "AppSession" as Session
+control "PromotionController" as PC <<control>>
+participant "PromotionRepository" as PR <<interface>>
+participant "RandomPromotionSelector" as Selector <<strategy>>
+boundary "OffersDialog" as Offers <<boundary>>
+
+C -> Login : submit valid credentials
+Login -> Router : startSession(customer)
+Router -> Session : login(customer)
+Router -> Router : show Home and customer sidebar
+Router -> PC : getPromotionsForLogin(customer)
+activate PC
+PC -> PC : month = YearMonth.now(clock)
+PC -> PR : existsForCustomerAndMonth(customer, month)
+alt delivery set already recorded
+  PR --> PC : true
+  PC --> Router : empty list
+else first login this month
+  PR --> PC : false
+  PC -> PR : findScheduledForMonth(month)
+  PR --> PC : candidates
+  alt no scheduled promotions
+    PC --> Router : empty list (record nothing)
+  else candidates available
+    PC -> Selector : select(candidates, 3)
+    Selector --> PC : up to 3 distinct promotions
+    loop each selected promotion
+      PC -> PR : insert(PromotionDelivery(customer, month, now))
+    end
+    PC --> Router : selected promotions
+  end
+end
+deactivate PC
+opt selected list is not empty
+  Router -> Offers : show modal cards + Got it
+  C -> Offers : Got it
+end
+
+note over C, Offers
+  Offers is shown only once per customer and month.
+  Customer can revisit delivered, non-archived
+  promotions from the Offers sidebar screen.
+end note
+@enduml
