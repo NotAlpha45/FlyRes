@@ -62,11 +62,11 @@ It finds Chrome or Edge on macOS, Windows and Linux; set `CHROME_BIN` to the exe
 How it lays out diagrams, so their labels stay readable (PlantUML text is about 9 pt at full size):
 
 - A diagram whose labels stay at 7 pt or more in the A4 text column stays inline.
-- Any other diagram gets a page of its own, with its section heading on top and, when it is short, the explanation that follows it. The page is the smallest paper size from A4 to A0, in whichever orientation shows the diagram larger, that keeps the labels at 8 pt (full size is 9 pt). Diagrams are never enlarged past 100 %. An explanation joins the page only if it costs at most 15 % of the diagram's size and the labels stay at 7.5 pt or more.
+- Any other diagram gets a page of its own, with its section heading on top and, when it is short, the explanation that follows it. Every diagram page is A3 landscape, so the PDF has only two page sizes: A4 portrait for text and A3 landscape for diagrams. Diagrams are never enlarged past 100 %; the densest ones come out at 4-6 pt, and since they are vector graphics they stay sharp when zoomed in. An explanation joins the page only if it costs at most 15 % of the diagram's size and the labels stay at 7.5 pt or more.
 - The script prints each diagram's page and label size.
 - Long code spans and table cells wrap. Anything wider than the page would make Chrome shrink *every* page to fit.
 
-The PDF is meant to be read on screen, so the large pages (up to A1 today) are fine; Chrome takes their sizes in millimetres because it only knows the A4 and A3 keywords. Printing it on A4 would shrink those pages a lot. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
+The PDF is meant to be read on screen and zoomed into where a diagram is dense. Printing it on A4 would shrink the diagram pages by about a third. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
 
 ## Notation
 
