@@ -57,7 +57,16 @@ python -m pip install -r docs/design/requirements.txt  # the Markdown package
 python docs/design/export_pdf.py                      # writes docs/design/FlyRes-Design-Document.pdf
 ```
 
-It finds Chrome on macOS, Windows and Linux; set `CHROME_BIN` to the executable if it is elsewhere. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
+It finds Chrome or Edge on macOS, Windows and Linux; set `CHROME_BIN` to the executable if it is elsewhere.
+
+How it lays out diagrams, so their labels stay readable (PlantUML text is about 9 pt at full size):
+
+- A diagram whose labels stay at 7 pt or more in the A4 text column stays inline.
+- Any other diagram gets a page of its own, with its section heading on top and, when it is short, the explanation that follows it. The page is the smallest of A4 portrait, A4 landscape, A3 portrait and A3 landscape that keeps the labels at 6.5 pt; the largest diagrams take whichever comes closest. Diagrams are never enlarged past 100 %.
+- The script prints each diagram's page and label size. A diagram that stays under about 5 pt even on A3 needs a better layout or splitting in its `.puml`, not a bigger page.
+- Long code spans and table cells wrap. Anything wider than the page would make Chrome shrink *every* page to fit.
+
+The A3 pages read well on screen; printed on A4 they are scaled to about 70 %. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
 
 ## Notation
 
