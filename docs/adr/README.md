@@ -39,3 +39,4 @@ This folder is FlyRes's design log. Each record (ADR) explains **what a feature 
 | [0018](0018-admin-manage-flights.md) | Admin: add flights and update flight details | FLY-19 | Accepted |
 | [0019](0019-my-account.md) | My account: change password and edit own profile | FLY-26 | Accepted |
 | [0020](0020-hide-components-in-release.md) | Hide the developer Components screen in the release JAR | FLY-27 | Accepted |
+| [0021](0021-remove-flights-with-archive-refunds.md) | Remove flights with archive and refunds | FLY-20 | Accepted |

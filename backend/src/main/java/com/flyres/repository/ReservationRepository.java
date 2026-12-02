@@ -40,4 +40,7 @@ public interface ReservationRepository {
 
     /** The flight's passenger list: its CONFIRMED reservations only, by seat row (numerically) then letter. */
     List<PassengerEntry> findPassengers(long flightId);
+
+    /** Every CONFIRMED reservation on {@code flightId}, regardless of departure. */
+    List<Reservation> findConfirmedByFlight(long flightId);
 }

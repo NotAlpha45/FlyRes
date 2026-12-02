@@ -256,6 +256,19 @@ public final class SqliteFlightRepository implements FlightRepository {
         }
     }
 
+    @Override
+    public void markArchived(long id) {
+        String sql = "UPDATE flights SET status = 'ARCHIVED' WHERE id = ? AND status = 'SCHEDULED'";
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setLong(1, id);
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalStateException("Flight " + id + " is not SCHEDULED");
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not archive flight " + id, e);
+        }
+    }
+
     /** Binds {@code id} twice, at {@code index} and {@code index + 1}, for an "(? IS NULL OR id <> ?)" test. */
     private static void setNullableId(PreparedStatement statement, int index, Long id) throws SQLException {
         if (id == null) {

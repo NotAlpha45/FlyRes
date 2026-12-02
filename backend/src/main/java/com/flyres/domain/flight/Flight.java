@@ -19,7 +19,7 @@ public final class Flight {
     private final LocalDateTime departureTime;
     private final LocalDateTime arrivalTime;
     private final long priceCents;
-    private final FlightStatus status;
+    private FlightStatus status;
 
     public Flight(long id, String flightNumber, Route route, Aircraft aircraft, LocalDateTime departureTime,
                   LocalDateTime arrivalTime, long priceCents, FlightStatus status) {
@@ -49,6 +49,14 @@ public final class Flight {
     /** True if an administrator may still change the schedule or price: SCHEDULED and not departed. */
     public boolean isEditable(Clock clock) {
         return status == FlightStatus.SCHEDULED && !isDeparted(clock);
+    }
+
+    /** SCHEDULED → ARCHIVED. Already archived flights cannot be archived twice. */
+    public void archive() {
+        if (status == FlightStatus.ARCHIVED) {
+            throw new IllegalStateException("This flight is already removed.");
+        }
+        status = FlightStatus.ARCHIVED;
     }
 
     public Duration duration() {

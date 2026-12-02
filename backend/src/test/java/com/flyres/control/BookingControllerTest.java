@@ -642,6 +642,11 @@ class BookingControllerTest {
             public java.util.List<com.flyres.domain.booking.PassengerEntry> findPassengers(long flightId) {
                 return java.util.List.of();
             }
+
+            @Override
+            public java.util.List<Reservation> findConfirmedByFlight(long flightId) {
+                return java.util.List.of();
+            }
         };
         ConfirmationCodeGenerator generator = new ConfirmationCodeGenerator(new Random(5));
 
@@ -698,6 +703,11 @@ class BookingControllerTest {
 
             @Override
             public java.util.List<com.flyres.domain.booking.PassengerEntry> findPassengers(long flightId) {
+                return java.util.List.of();
+            }
+
+            @Override
+            public java.util.List<Reservation> findConfirmedByFlight(long flightId) {
                 return java.util.List.of();
             }
         };

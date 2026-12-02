@@ -179,6 +179,20 @@ class SqliteReservationRepositoryTest {
     }
 
     @Test
+    void findConfirmedByFlight_seedData_returnsOnlyConfirmedReservations() {
+        try (DatabaseManager seeded = DatabaseManager.forTestingWithSeedData()) {
+            SqliteFlightRepository seededFlights = new SqliteFlightRepository(seeded);
+            SqliteReservationRepository seededReservations =
+                    new SqliteReservationRepository(seeded, seededFlights);
+
+            List<Reservation> confirmed = seededReservations.findConfirmedByFlight(3);
+
+            assertEquals(List.of("MK7Q2D", "OM3H8P"), confirmed.stream()
+                    .map(Reservation::getConfirmationCode).sorted().toList());
+        }
+    }
+
+    @Test
     void findPassengers_flightWithoutReservations_isEmpty() {
         assertTrue(reservations.findPassengers(FlightFixture.WS300).isEmpty());
     }

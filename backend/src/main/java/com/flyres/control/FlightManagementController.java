@@ -5,6 +5,8 @@ import com.flyres.common.exception.NotFoundException;
 import com.flyres.common.exception.ValidationException;
 import com.flyres.common.validation.ValidationErrors;
 import com.flyres.data.TransactionRunner;
+import com.flyres.domain.booking.ArchiveImpact;
+import com.flyres.domain.booking.Reservation;
 import com.flyres.domain.flight.Aircraft;
 import com.flyres.domain.flight.AircraftOverview;
 import com.flyres.domain.flight.AircraftRequest;
@@ -12,6 +14,7 @@ import com.flyres.domain.flight.Airline;
 import com.flyres.domain.flight.Airport;
 import com.flyres.domain.flight.Flight;
 import com.flyres.domain.flight.FlightRequest;
+import com.flyres.domain.flight.FlightStatus;
 import com.flyres.domain.flight.FlightStatusFilter;
 import com.flyres.domain.flight.FlightSummary;
 import com.flyres.domain.flight.FlightUpdate;
@@ -23,6 +26,7 @@ import com.flyres.repository.AircraftRepository;
 import com.flyres.repository.AirlineRepository;
 import com.flyres.repository.AirportRepository;
 import com.flyres.repository.FlightRepository;
+import com.flyres.repository.ReservationRepository;
 import com.flyres.repository.RouteRepository;
 import com.flyres.repository.SeatRepository;
 import java.time.Clock;
@@ -39,7 +43,7 @@ import java.util.regex.Pattern;
 
 /**
  * &lt;&lt;control&gt;&gt; Flight management for administrators: the fleet (aircraft), the route network and the
- * flights themselves (create, update; archiving follows in FLY-20). Every method is for {@code ADMIN}s only. Airlines and airports are seed data and
+ * flights themselves (create, update and archive). Every method is for {@code ADMIN}s only. Airlines and airports are seed data and
  * are only read here.
  */
 public final class FlightManagementController {
@@ -93,11 +97,14 @@ public final class FlightManagementController {
     private final AirportRepository airports;
     private final FlightRepository flights;
     private final SeatRepository seats;
+    private final ReservationRepository reservations;
+    private final PaymentController payments;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public FlightManagementController(AircraftRepository aircraft, AirlineRepository airlines, RouteRepository routes,
                                       AirportRepository airports, FlightRepository flights, SeatRepository seats,
+                                      ReservationRepository reservations, PaymentController payments,
                                       TransactionRunner transactions, Clock clock) {
         this.aircraft = Objects.requireNonNull(aircraft);
         this.airlines = Objects.requireNonNull(airlines);
@@ -105,6 +112,8 @@ public final class FlightManagementController {
         this.airports = Objects.requireNonNull(airports);
         this.flights = Objects.requireNonNull(flights);
         this.seats = Objects.requireNonNull(seats);
+        this.reservations = Objects.requireNonNull(reservations);
+        this.payments = Objects.requireNonNull(payments);
         this.transactions = Objects.requireNonNull(transactions);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -129,6 +138,56 @@ public final class FlightManagementController {
         errors.throwIfAny();
         return flights.findAllForAdmin(from.atStartOfDay(), to.plusDays(1).atStartOfDay(),
                 filter == null ? FlightStatusFilter.ALL : filter, LocalDateTime.now(clock));
+    }
+
+    /** Counts the confirmed reservations and refund total that would be affected by archiving. */
+    public ArchiveImpact previewArchive(User actor, long flightId) {
+        Access.require(actor, "manage flights", Role.ADMIN);
+        Flight flight = findFlightForArchive(flightId);
+        if (flight.isDeparted(clock)) {
+            return new ArchiveImpact(0, 0);
+        }
+        List<Reservation> confirmed = reservations.findConfirmedByFlight(flightId);
+        long refundTotal = confirmed.stream().mapToLong(Reservation::getAmountCents).sum();
+        return new ArchiveImpact(confirmed.size(), refundTotal);
+    }
+
+    /** Archives a flight and, only for upcoming flights, cancels and refunds every confirmed reservation. */
+    public ArchiveImpact archiveFlight(User actor, long flightId) {
+        Access.require(actor, "manage flights", Role.ADMIN);
+        Flight flight = findFlightForArchive(flightId);
+
+        return transactions.inTransaction(() -> {
+            // Decide once at the start of the transaction so the impact and state changes agree even if
+            // departure time passes while the transaction is processing.
+            boolean departed = flight.isDeparted(clock);
+            List<Reservation> confirmed = departed ? List.of() : reservations.findConfirmedByFlight(flightId);
+            long refundTotal = confirmed.stream().mapToLong(Reservation::getAmountCents).sum();
+            ArchiveImpact impact = new ArchiveImpact(confirmed.size(), refundTotal);
+
+            flights.markArchived(flightId);
+            flight.archive();
+
+            if (!departed) {
+                LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+                for (Reservation reservation : confirmed) {
+                    reservation.cancel(now);
+                    reservations.markCancelled(reservation.getId(), now);
+                    // COMPLETED → REFUNDED through the Payment state, as cancelReservation does.
+                    payments.refund(reservation.getId());
+                }
+            }
+            return impact;
+        });
+    }
+
+    private Flight findFlightForArchive(long flightId) {
+        Flight flight = flights.findById(flightId)
+                .orElseThrow(() -> new NotFoundException(FLIGHT_NOT_FOUND));
+        if (flight.getStatus() == FlightStatus.ARCHIVED) {
+            throw new BookingException("This flight is already removed.");
+        }
+        return flight;
     }
 
     /**

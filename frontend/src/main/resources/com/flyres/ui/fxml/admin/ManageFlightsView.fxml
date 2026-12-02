@@ -40,7 +40,7 @@
 
         <HBox styleClass="button-row">
             <Button text="Show flights" onAction="#onShow" defaultButton="true"/>
-            <Label text="Departed and archived flights are listed but can't be edited." styleClass="field-hint"/>
+            <Label text="Departed and archived flights are listed; only scheduled and departed flights can be removed." styleClass="field-hint"/>
         </HBox>
     </VBox>
 

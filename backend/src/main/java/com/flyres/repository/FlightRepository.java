@@ -54,4 +54,7 @@ public interface FlightRepository {
 
     /** Replaces flight {@code id}'s departure, arrival and price. */
     void update(long id, FlightUpdate update);
+
+    /** Marks flight {@code id} ARCHIVED. */
+    void markArchived(long id);
 }
