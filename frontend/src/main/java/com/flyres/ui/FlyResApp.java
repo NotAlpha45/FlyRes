@@ -44,7 +44,8 @@ public class FlyResApp extends Application {
         SceneRouter router = new SceneRouter(stage, backend, new AppSession());
         router.goTo(ViewId.LOGIN);
 
-        stage.setTitle("FlyRes");
+        String version = FlyResApp.class.getPackage().getImplementationVersion();
+        stage.setTitle("FlyRes " + (version == null ? "dev" : version));
         stage.show();
     }
 
