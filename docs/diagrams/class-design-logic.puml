@@ -65,6 +65,8 @@ package "control <<control>>" {
     + listFlights(actor, from, to, filter : FlightStatusFilter) : List<FlightSummary>
     + createFlight(actor, request : FlightRequest) : Flight
     + updateFlight(actor, flightId, update : FlightUpdate) : Flight
+    + previewArchive(actor, flightId) : ArchiveImpact
+    + archiveFlight(actor, flightId) : ArchiveImpact
   }
   class PromotionController <<control>> {
     + listPromotions(actor, month) : List<PromotionOverview>
@@ -73,6 +75,7 @@ package "control <<control>>" {
     + archivePromotion(actor, id) : void
     + getPromotionsForLogin(actor) : List<Promotion>
     + listMyPromotions(actor) : List<Promotion>
+    + listApplicablePromotions(actor, customerId, flight) : List<Promotion>
   }
   class Access <<utility>> {
     ~ {static} require(actor, action, allowed : Role...) : void
@@ -238,6 +241,7 @@ BookingController --> "1" FlightRepository
 BookingController --> "1" UserRepository
 BookingController --> "1" PaymentController
 BookingController --> "1" TransactionRunner
+BookingController --> "1" PromotionRepository
 BookingController *-- "1" ConfirmationCodeGenerator
 PaymentController --> "1" PaymentRepository
 PaymentController ..> PaymentMethod : uses (Strategy)

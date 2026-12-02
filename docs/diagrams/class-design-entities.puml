@@ -139,6 +139,10 @@ package "domain.flight" {
 }
 
 package "domain.booking" {
+  class ArchiveImpact <<record>> {
+    reservationsToCancel : int
+    refundTotalCents : long
+  }
   class Reservation <<entity>> <<state>> {
     - id : long
     - confirmationCode : String
@@ -191,6 +195,7 @@ package "domain.booking" {
     flightId : long
     seatId : long
     expectedPriceCents : long
+    promotionId : Long [0..1]
   }
   class PaymentDetails <<record>> {
     cardholderName : String
@@ -228,7 +233,12 @@ package "domain.promotion" {
     - targetMonth : YearMonth
     - status : PromotionStatus
     - createdAt : LocalDateTime
+    - discountPercent : int
+    - originCode : String [0..1]
+    - destinationCode : String [0..1]
     + archive() : void
+    + appliesTo(origin : String, destination : String) : boolean
+    + discountedPrice(priceCents : long) : long
     + withDetails(title, description, targetMonth) : Promotion
   }
   enum PromotionStatus {
@@ -246,6 +256,9 @@ package "domain.promotion" {
     title : String
     description : String
     targetMonth : YearMonth
+    discountPercent : int
+    originCode : String [0..1]
+    destinationCode : String [0..1]
   }
   class PromotionOverview <<record>> {
     promotion : Promotion

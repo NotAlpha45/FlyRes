@@ -106,6 +106,9 @@ entity promotions {
   * target_month : TEXT (yyyy-MM)
   * status : TEXT {SCHEDULED, ARCHIVED}
   * created_at : TEXT
+  * discount_percent : INTEGER {0..90}
+  origin_code : TEXT (optional route limit)
+  destination_code : TEXT (optional route limit)
 }
 
 entity promotion_deliveries {

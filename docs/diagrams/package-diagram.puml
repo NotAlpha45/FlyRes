@@ -98,7 +98,7 @@ package "Business logic layer (backend module)" as BL {
     class PromotionStatus
     class PromotionRequest
     class PromotionOverview
-    class "Airport, Airline, Aircraft, Route,\nFlightSummary, FlightDetails, SearchCriteria,\nScheduleQuery, FlightRequest, FlightUpdate,\nAircraftRequest, AircraftOverview, RouteOverview,\nBookingRequest, ReservationSummary, PaymentRecord,\nPassengerEntry, CustomerProfile, …" as DomainRecords
+    class "Airport, Airline, Aircraft, Route,\nFlightSummary, FlightDetails, SearchCriteria,\nScheduleQuery, FlightRequest, FlightUpdate,\nAircraftRequest, AircraftOverview, RouteOverview,\nArchiveImpact, BookingRequest, ReservationSummary,\nPaymentRecord, PassengerEntry, CustomerProfile, …" as DomainRecords
   }
   package "com.flyres.common.*" as common {
     class "exception: ValidationException, NotFoundException,\nAccessDeniedException, BookingException,\nDataAccessException" as Exceptions

@@ -82,6 +82,7 @@ AccountViewController ..> CustomerManagementController
 FlightSearchViewController ..> FlightSearchController
 FlightDetailsViewController ..> FlightSearchController
 PaymentViewController ..> BookingController
+PaymentViewController ..> PromotionController
 MyTripsViewController ..> BookingController
 TripDetailsViewController ..> BookingController
 ChangeSeatViewController ..> BookingController
@@ -92,12 +93,13 @@ CustomerProfileViewController ..> BookingController
 CustomerFormViewController ..> CustomerManagementController
 ScheduleViewController ..> FlightSearchController
 ScheduleViewController ..> BookingController
-ManageFlightsViewController ..> FlightManagementController
+ManageFlightsViewController ..> FlightManagementController : listFlights, previewArchive, archiveFlight
 FlightFormViewController ..> FlightManagementController
 RoutesViewController ..> FlightManagementController
 AircraftViewController ..> FlightManagementController
 PromotionsViewController ..> PromotionController
 OffersViewController ..> PromotionController
+OffersViewController ..> FlightSearchViewController : searchForPromotion
 SceneRouter ..> PromotionController : customer login
 SceneRouter ..> OffersDialog : displays selected offers
 

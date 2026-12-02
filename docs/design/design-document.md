@@ -8,7 +8,7 @@ ENSF 614 term project, University of Calgary, Fall 2026.
 | **Stack** | Java 21, JavaFX 21 with the AtlantaFX Primer Light theme, SQLite (embedded) |
 | **Source of every diagram** | `docs/diagrams/*.puml` (PlantUML), rendered with `./gradlew renderDiagrams` |
 | **Design decisions** | `docs/adr/`: one Architecture Decision Record per feature (see [§11](#11-design-rationale-architecture-decision-records)) |
-| **Status** | Kept in step with the code on branch `docs/FLY-23-design-document`; see `docs/design/README.md` |
+| **Status** | Final design pass for FLY-23; aligned with the current FlyRes implementation |
 
 ## Contents
 
@@ -105,9 +105,9 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
    - **Aircraft:** add an aircraft and edit its registration, model and seat layout. A layout change applies only to flights created afterwards, and the airline is fixed once the aircraft has flown.
    - **Routes:** add one-way routes between seeded airports, optionally with the return route, in one transaction.
    - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
-   - *Planned (FLY-20):* archive outdated flights. Archiving cancels the flight's confirmed reservations and refunds them in one transaction.
+   - **Remove outdated flights:** archive any non-archived flight. Upcoming confirmed reservations are cancelled and refunded in the same transaction; departed trips and payments remain unchanged.
 9. **My account.** Any user changes their own password (current password required; a new hash and salt are stored). Customers also edit their own contact details, with the same rules as an agent's edit.
-10. **Promotions**. Administrators schedule monthly promotions, edit them before delivery, and archive them (FLY-21). On a customer's first login of a month, FlyRes shows up to three of that month's promotions (FLY-22).
+10. **Promotions.** Administrators create offers with a discount percentage and optional route limits, then schedule, edit and archive them (FLY-21/22). On a customer's first login of the month, FlyRes delivers up to three offers. A delivered offer can be selected at checkout; the backend checks the route, month and delivery before charging the discounted amount.
 
 The four activity diagrams below cover processes 1–4 with their error branches.
 
@@ -139,7 +139,7 @@ Error branches, each rolling back the transaction:
 - flight no longer available;
 - seat just taken;
 - traveller already booked on the flight;
-- fare changed;
+- fare changed, offer expired or not eligible;
 - payment invalid or declined.
 
 ### 2.5 Activity 4 — Make a payment
@@ -158,10 +158,11 @@ Error branches:
 
 ![Use-case diagram](../diagrams/out/use-case-diagram.svg)
 
-The diagram covers every requirement in spec §3.1–3.7. `User` generalises the three roles for Log in, Log out and Manage my account. The relationships are:
+The diagram covers every requirement in spec §3.1–3.7. `User` generalises the three roles for Log in, Log out and Manage my account. Monthly promotion delivery is triggered by a customer's first login in a month; the injected `Clock` supplies the month but is not a separate external actor. The relationships are:
 
 - **Book a flight** `<<include>>` **Select a seat** and **Make a payment**; **Make a payment** `<<include>>` **Record payment**.
-- **Cancel a reservation** and **Remove outdated flight** each `<<include>>` **Refund payment**.
+- **Apply monthly offer** `<<extend>>` **Book a flight** when the customer selects a delivered offer eligible for the route.
+- **Cancel a reservation** `<<include>>` **Refund payment**. A refund `<<extend>>` **Remove outdated flight** only when the flight is upcoming and has confirmed reservations.
 - **Manage booking for a customer** (agent) `<<include>>` **Book a flight**, **Cancel a reservation** and **Modify a reservation**. The agent runs the customer's use cases on their behalf, under the same business rules.
 - **View flight details** `<<extend>>` **Search flights**; **View passenger list** `<<extend>>` **View flight schedules**.
 - **Receive monthly promotions** `<<extend>>` **Log in**, on a customer's first login of the month. It shows up to 3 of the month's scheduled promotions, chosen once per month and never shown to staff.
@@ -187,8 +188,10 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Manage aircraft | Admin | `FlightManagementController.listAircraft`, `addAircraft`, `updateAircraft` | Done (FLY-17) |
 | Manage routes | Admin | `FlightManagementController.listRoutes`, `addRoute` | Done (FLY-18) |
 | Add flight, Update flight details | Admin | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | Done (FLY-19) |
-| Remove outdated flight | Admin | `FlightManagementController.archiveFlight` | Planned (FLY-20) |
-| Manage promotions, Receive monthly promotions | Admin, Customer | `PromotionController` | Done (FLY-21, FLY-22) |
+| Remove outdated flight | Admin | `FlightManagementController.previewArchive`, `archiveFlight` | Done (FLY-20) |
+| Manage promotions | Admin | `PromotionController.listPromotions`, `createPromotion`, `updatePromotion`, `archivePromotion` | Done (FLY-21) |
+| Receive monthly promotions | Customer | `PromotionController.getPromotionsForLogin`, `listMyPromotions` | Done (FLY-22) |
+| Apply a monthly offer | Customer, Agent for a customer | `PromotionController.listApplicablePromotions`; `BookingController.book` validates and applies it | Done (FLY-22) |
 
 ---
 
@@ -214,8 +217,8 @@ Every underlined name matches a class or method in the code under the same name.
 1. The customer opens Search flights. The <ins>FlightSearchViewController</ins> builds a <ins>SearchCriteria</ins> and calls the <ins>FlightSearchController</ins>, which <ins><ins>searchFlights()</ins></ins>. It returns a list of <ins>FlightSummary</ins> entries.
 2. The customer selects a flight. The <ins>FlightDetailsViewController</ins> calls <ins><ins>getFlightDetails()</ins></ins>, which returns <ins>FlightDetails</ins>: the flight with each <ins>Seat</ins> and its <ins>SeatAvailability</ins>.
 3. The customer picks a free seat and continues to payment.
-4. The customer enters the card details on the <ins>PaymentViewController</ins> and pays. The view builds a <ins>BookingRequest</ins> with <ins>PaymentDetails</ins> and calls the <ins>BookingController</ins>, which <ins><ins>book()</ins></ins>s.
-5. Inside one transaction (<ins>TransactionRunner</ins> <ins><ins>inTransaction()</ins></ins>), the BookingController checks the flight, the seat, the customer's other bookings on the flight and the price. For this it uses the <ins>FlightRepository</ins>, <ins>SeatRepository</ins> and <ins>ReservationRepository</ins> (<ins><ins>hasConfirmedOnFlight()</ins></ins>).
+4. The payment screen lists the customer's delivered offers eligible for the flight. The customer may select one and reviews the discounted total. The <ins>PaymentViewController</ins> builds a <ins>BookingRequest</ins> with <ins>PaymentDetails</ins> and the optional promotion id, then calls the <ins>BookingController</ins>, which <ins><ins>book()</ins></ins>s.
+5. Inside one transaction (<ins>TransactionRunner</ins> <ins><ins>inTransaction()</ins></ins>), the BookingController checks the flight, seat and customer's other bookings. If an offer was selected, it loads the customer's delivered offers for the current month and checks that the offer still applies to the route before recomputing the total. It uses <ins>PromotionRepository</ins> alongside <ins>FlightRepository</ins>, <ins>SeatRepository</ins> and <ins>ReservationRepository</ins> (<ins><ins>hasConfirmedOnFlight()</ins></ins>).
 6. The <ins>PaymentController</ins> <ins><ins>processPayment()</ins></ins>s with a <ins>CardPayment</ins>:
    - the card is checked with <ins><ins>validate()</ins></ins>;
    - a <ins>Payment</ins> is created with <ins><ins>initiate()</ins></ins>;
@@ -231,7 +234,7 @@ Every underlined name matches a class or method in the code under the same name.
 - **A2. Flight no longer available (steps 2, 5).** It departed or was archived after the search. A toast says so, and the user returns to the search.
 - **A3. Seat just taken (step 5).** Someone booked the seat first. The transaction rolls back with a <ins>BookingException</ins>, and the seat map reloads.
 - **A4. Already booked (step 5).** The customer already has a seat on this flight. The booking is refused.
-- **A5. Fare changed (step 5).** The price changed since the details were shown. The new fare is reported and nothing is charged.
+- **A5. Fare or offer changed (step 5).** The flight fare changed, or the offer is no longer delivered, current or route-eligible. The request is rejected and nothing is charged.
 - **A6. Invalid card (step 6).** All invalid fields are reported at once and nothing is charged.
 - **A7. Card declined (step 6).** The <ins>Payment</ins> calls <ins><ins>fail()</ins></ins>, and the transaction rolls back. The user sees "Your card was declined. No charge was made." and the CVV is cleared.
 - **A8. Agent books for a customer.** The agent starts from the customer's profile (<ins>CustomerProfileViewController</ins>). The request carries the customer's id, and the BookingController checks that the agent may act for that customer.
@@ -266,40 +269,39 @@ Every underlined name matches a class or method in the code under the same name.
 - **A3. Refund fails (step 5).** The whole transaction rolls back, so the trip stays confirmed and paid.
 - **A4. Another customer's trip.** An <ins>AccessDeniedException</ins> is raised. An agent may cancel any customer's trip, from the customer's profile.
 
-### 4.3 Scenario 3 — Create a customer profile (agent)
+### 4.3 Scenario 3 — Remove an outdated flight
 
 | | |
 | --- | --- |
-| **Actors** | Flight agent. |
-| **Preconditions** | The agent is logged in. |
-| **Postconditions (success)** | A new <ins>Customer</ins> exists. Its password is stored only as a salted <ins>PasswordHash</ins>. The temporary password was shown exactly once. |
+| **Actors** | System administrator. |
+| **Preconditions** | The administrator is logged in. The <ins>Flight</ins> exists and is not already archived. |
+| **Postconditions (upcoming flight)** | The <ins>Flight</ins> is archived; every confirmed <ins>Reservation</ins> is cancelled and its <ins>Payment</ins> refunded for the amount paid. |
+| **Postconditions (departed flight)** | The <ins>Flight</ins> is archived. Existing trips and payments are unchanged. |
+| **Postconditions (failure)** | The transaction rolls back; flight, reservations and payments keep their prior states. |
 
 **Main flow**
 
-1. The agent opens Customers (<ins>CustomerListViewController</ins>) and chooses New customer.
-2. The agent enters first name, last name, email and an optional phone on the <ins>CustomerFormViewController</ins>.
-3. The view sends a <ins>NewCustomerRequest</ins> to the <ins>CustomerManagementController</ins>, which <ins><ins>createCustomer()</ins></ins>s. It:
-   - checks the role with <ins>Access</ins> <ins><ins>require()</ins></ins>;
-   - validates the fields with <ins>CustomerFields</ins> <ins><ins>check()</ins></ins>, the same rules as self-registration;
-   - checks with the <ins>UserRepository</ins> that the email isn't taken (<ins><ins>existsByEmail()</ins></ins>).
-4. The control generates a 12-character <ins><ins>temporaryPassword()</ins></ins>, which has no look-alike characters and always meets the password policy.
-5. The <ins>PasswordHasher</ins> <ins><ins>hash()</ins></ins>es it, and the <ins>UserRepository</ins> <ins><ins>insert()</ins></ins>s the account as a <ins>NewUser</ins> with role CUSTOMER. The <ins>UserFactory</ins> <ins><ins>create()</ins></ins>s the <ins>Customer</ins>.
-6. The control returns a <ins>CreatedCustomer</ins>. A dialog shows the temporary password once, with a Copy button.
-7. Closing the dialog opens the customer's profile, through <ins><ins>getCustomerProfile()</ins></ins>.
+1. The administrator opens Flights (<ins>ManageFlightsViewController</ins>) and chooses Remove on a flight.
+2. The view calls <ins><ins>previewArchive()</ins></ins> on <ins>FlightManagementController</ins>. It checks the role and state, then returns an <ins>ArchiveImpact</ins> with the confirmed reservation count and refund total. Departed flights report zero cancellations and refunds.
+3. A <ins>ConfirmDialog</ins> explains the impact. The administrator confirms.
+4. The view calls <ins><ins>archiveFlight()</ins></ins>. In one <ins>TransactionRunner</ins> transaction, the control captures the departure state, gathers confirmed reservations for an upcoming flight, and archives the flight through <ins>FlightRepository</ins>.
+5. For each upcoming confirmed reservation, <ins>Reservation</ins> transitions to CANCELLED, <ins>ReservationRepository</ins> records the cancellation, and <ins>PaymentRepository</ins> marks the stored payment REFUNDED. The refund is the reservation's amount paid.
+6. The transaction commits and the view reloads the flight list with a success message and the number of refunds.
 
 **Alternative flows**
 
-- **A1. Invalid fields (step 3).** Each error is shown under its field.
-- **A2. Email already registered in any letter case (step 3).** The error is shown on the email field.
-- **A3. Not an agent.** An <ins>AccessDeniedException</ins> is raised; the button isn't offered to other roles.
-
-> When FLY-20 lands, *Remove outdated flight* (`FlightManagementController.archiveFlight`) becomes the third scenario, as the issue suggests. This scenario then moves to an appendix.
+- **A1. Flight does not exist.** <ins>FlightManagementController</ins> raises <ins>NotFoundException</ins>; the view shows an error.
+- **A2. Flight is already archived.** The control raises <ins>BookingException</ins>; no writes occur.
+- **A3. Flight has departed.** The flight is archived, but trip and payment history remains unchanged.
+- **A4. No confirmed reservations.** The flight is archived without reservation or payment changes.
+- **A5. A cancellation or refund write fails.** <ins>TransactionRunner</ins> rolls back the archive and every preceding update.
+- **A6. Actor is not an administrator.** <ins>AccessDeniedException</ins> is raised before the archive operation.
 
 ---
 
 ## 5. Sequence diagrams
 
-Each sequence is driven by a `<<control>>` class from the class diagram ([§7](#7-class-diagrams-and-design-patterns)), and its messages are real method names.
+The four core sequences cover flight search, booking and payment, archiving a flight, and monthly promotions. Three supplementary sequences document cancellation, login and flight creation. Each sequence is driven by a `<<control>>` class from the class diagram ([§7](#7-class-diagrams-and-design-patterns)), and its messages are real method names.
 
 ### 5.1 Sequence 1 — Search flights
 
@@ -315,28 +317,40 @@ Each sequence is driven by a `<<control>>` class from the class diagram ([§7](#
 ![Sequence diagram: book a flight](../diagrams/out/sequence-book-flight.svg)
 
 The whole booking runs inside `TransactionRunner.inTransaction`:
-1. The checks run first.
-2. `PaymentController.processPayment` uses the `CardPayment` strategy and drives `Payment` from INITIATED to AUTHORIZED to COMPLETED.
+1. The checks run first. When the request includes a promotion, `BookingController` checks the customer's delivered offers for this month and confirms the offer matches the flight route. It recomputes the discounted amount on the server.
+2. `PaymentController.processPayment` uses the `CardPayment` strategy and charges the recomputed amount. It drives `Payment` from INITIATED to AUTHORIZED to COMPLETED.
 3. `Reservation` goes from PENDING to CONFIRMED.
 4. Both rows are inserted.
 
 A declined card makes `Payment.fail()` run and throws `BookingException`, which rolls everything back.
 
-### 5.3 Sequence 3 — Cancel a reservation with a full refund
+### 5.3 Sequence 3 — Remove an outdated flight
+
+![Sequence diagram: remove an outdated flight](../diagrams/out/sequence-archive-flight.svg)
+
+The administrator previews the impact before confirming. For an upcoming flight, archiving, reservation cancellation and payment refunds commit together. A departed flight is archived without changing existing trips or payments.
+
+### 5.4 Sequence 4 — Deliver and apply monthly promotions
+
+![Sequence diagram: monthly promotions](../diagrams/out/sequence-monthly-promotions.svg)
+
+`SceneRouter` checks customer logins through `PromotionController`. The controller selects up to three offers once per customer and month using `PromotionSelectionStrategy`, then records deliveries transactionally. A customer can revisit delivered offers, start a route-prefilled search from an offer, and select an eligible offer during booking. `BookingController.book` validates the delivery, month and route and recomputes the amount before payment.
+
+The following supplementary sequences document other important flows.
+
+### 5.5 Supplementary sequence — Cancel a reservation
 
 ![Sequence diagram: cancel a reservation](../diagrams/out/sequence-cancel-reservation.svg)
 
 In one transaction, `BookingController.cancelReservation` moves the reservation to CANCELLED, and `PaymentController.refund` moves the payment to REFUNDED. The refund is the stored amount paid, never the flight's current price.
 
-### 5.4 Sequence 4 — Log in
+### 5.6 Supplementary sequence — Log in
 
 ![Sequence diagram: log in](../diagrams/out/sequence-login.svg)
 
-1. `AuthenticationController.login` loads the credentials. `UserFactory` builds the right `User` subclass from the `role` column.
-2. `PasswordHasher.verify` checks the PBKDF2 hash. For an unknown email a decoy hash is checked, so both failures take the same time.
-3. On success, `SceneRouter.startSession` builds the sidebar for the role.
+`AuthenticationController.login` loads the credentials. `UserFactory` builds the right `User` subclass from the `role` column; `PasswordHasher.verify` checks the PBKDF2 hash. For an unknown email a decoy hash is checked, so both failures take the same time. On success, `SceneRouter.startSession` builds the role sidebar and checks for customer promotions.
 
-### 5.5 Sequence 5 — Add a flight with its seats
+### 5.7 Supplementary sequence — Add a flight with its seats
 
 ![Sequence diagram: add a flight](../diagrams/out/sequence-add-flight.svg)
 
@@ -344,8 +358,6 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 2. `FlightManagementController.createFlight` checks the role, looks up the route and aircraft, and validates every field: the number pattern and airline prefix, a future departure, arrival after it within 20 hours, and the price range.
 3. Inside one `TransactionRunner` transaction it checks that the number doesn't already depart at that time and that the aircraft isn't flying another non-archived flight then (`FlightRepository.findOverlappingFlight`).
 4. It inserts the flight, then `SeatRepository.insertForFlight` generates one seat per position of the aircraft's layout. If the seats can't be created, the flight is rolled back too.
-
-> *Show monthly promotions on login* is sequence 6 (FLY-22). *Remove outdated flight* (`FlightManagementController.archiveFlight`, FLY-20) remains to be added.
 
 ---
 
@@ -454,14 +466,14 @@ Each row follows one use case from the screen to the data.
 
 | Use case | Boundary (`ui.view.*`) | Control method | Entities | Diagrams | ADR |
 | --- | --- | --- | --- | --- | --- |
-| Log in | `LoginViewController` | `AuthenticationController.login` | `User` (`Customer`, `FlightAgent`, `Administrator`), `UserFactory` | Activity 1, Sequence 4, System state | [0002](../adr/0002-authentication.md) |
+| Log in | `LoginViewController` | `AuthenticationController.login` | `User` (`Customer`, `FlightAgent`, `Administrator`), `UserFactory` | Activity 1, Supplementary sequence 5.6, System state | [0002](../adr/0002-authentication.md) |
 | Register | `RegisterViewController` | `AuthenticationController.registerCustomer` | `Customer` | Activity 1 | [0002](../adr/0002-authentication.md) |
 | Search flights | `FlightSearchViewController` | `FlightSearchController.searchFlights` | `Flight`, `Route`, `Airport`, `Airline`, `FlightSummary`, `SearchCriteria` | Activity 2, Sequence 1 | [0004](../adr/0004-flight-search.md) |
 | View flight details | `FlightDetailsViewController` | `FlightSearchController.getFlightDetails` | `Flight`, `Seat`, `SeatAvailability`, `FlightDetails` | Activity 2 | [0005](../adr/0005-flight-details-and-seat-map.md) |
 | Make a payment | `PaymentViewController` | `PaymentController.processPayment`, `recordPayment` | `Payment`, `PaymentDetails`; `CardPayment` | Activity 4, Sequence 2, Payment state | [0006](../adr/0006-simulated-card-payment.md) |
 | Book a flight | `PaymentViewController`, `BookingConfirmationViewController` | `BookingController.book` | `Reservation`, `Payment`, `BookingRequest`, `BookingConfirmation` | Activity 3, Sequence 2, Reservation state | [0007](../adr/0007-booking-and-confirmation.md) |
 | View booking history | `MyTripsViewController`, `TripDetailsViewController` | `BookingController.listMyReservations`, `getReservation` | `MyTrips`, `ReservationSummary`, `ReservationDetails` | — | [0008](../adr/0008-my-trips.md) |
-| Cancel a reservation | `TripDetailsViewController`, `CustomerProfileViewController` | `BookingController.cancelReservation` → `PaymentController.refund` | `Reservation`, `Payment` | Sequence 3, Reservation and Payment state | [0009](../adr/0009-cancel-reservation.md) |
+| Cancel a reservation | `TripDetailsViewController`, `CustomerProfileViewController` | `BookingController.cancelReservation` → `PaymentController.refund` | `Reservation`, `Payment` | Supplementary sequence 5.5, Reservation and Payment state | [0009](../adr/0009-cancel-reservation.md) |
 | Modify a reservation | `ChangeSeatViewController` | `BookingController.changeSeat` | `Reservation`, `Seat` | Reservation state | [0010](../adr/0010-change-seat.md) |
 | View customer details | `CustomerListViewController`, `CustomerProfileViewController` | `CustomerManagementController.searchCustomers`, `getCustomerProfile` | `Customer`, `CustomerProfile`, `PaymentRecord` | — | [0011](../adr/0011-agent-customer-profiles.md) |
 | Create customer profile | `CustomerFormViewController` | `CustomerManagementController.createCustomer` | `Customer` (`CreatedCustomer`, `NewCustomerRequest`) | Scenario 3 | [0012](../adr/0012-agent-create-customer.md) |
@@ -470,11 +482,12 @@ Each row follows one use case from the screen to the data.
 | View schedules and passenger list | `ScheduleViewController` | `FlightSearchController.getSchedule`; `BookingController.listPassengers` | `FlightSummary`, `ScheduleQuery`, `PassengerEntry` | — | [0015](../adr/0015-flight-schedule.md) |
 | Manage aircraft | `AircraftViewController` | `FlightManagementController.listAircraft`, `listAirlines`, `addAircraft`, `updateAircraft` | `Aircraft`, `Airline` (`AircraftRequest`, `AircraftOverview`) | — | [0016](../adr/0016-admin-manage-aircraft.md) |
 | Manage routes | `RoutesViewController` | `FlightManagementController.listRoutes`, `listAirports`, `addRoute` | `Route`, `Airport` (`RouteOverview`) | — | [0017](../adr/0017-admin-manage-routes.md) |
-| Add flight, Update flight details | `ManageFlightsViewController`, `FlightFormViewController` | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | `Flight`, `Seat`, `Route`, `Aircraft` (`FlightRequest`, `FlightUpdate`, `FlightSummary`) | Sequence 5 | [0018](../adr/0018-admin-manage-flights.md) |
+| Add flight, Update flight details | `ManageFlightsViewController`, `FlightFormViewController` | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | `Flight`, `Seat`, `Route`, `Aircraft` (`FlightRequest`, `FlightUpdate`, `FlightSummary`) | Supplementary sequence 5.7 | [0018](../adr/0018-admin-manage-flights.md) |
 | Manage my account | `AccountViewController` | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | `User`, `Customer` | System state | [0019](../adr/0019-my-account.md) |
-| Remove outdated flight | *planned* | `FlightManagementController.archiveFlight` | `Flight`, `Reservation`, `Payment` | *planned* | *planned* |
-| Manage promotions | Implemented (FLY-21) | `PromotionController` | `Promotion`, `PromotionDelivery` | `PromotionRepository` | Admin Promotions screen |
-| Receive monthly promotions | Implemented (FLY-22) | `PromotionController` | `PromotionDelivery` | `PromotionRepository` | Customer offer dialog and Offers screen |
+| Remove outdated flight | `ManageFlightsViewController` | `FlightManagementController.previewArchive`, `archiveFlight` | `Flight`, `ArchiveImpact`, `Reservation`, `Payment` | Scenario 3, Core sequence 3 | [0021](../adr/0021-remove-flights-with-archive-refunds.md) |
+| Manage promotions | `PromotionsViewController` | `PromotionController.listPromotions`, `createPromotion`, `updatePromotion`, `archivePromotion` | `Promotion`, `PromotionRequest`, `PromotionOverview` | Admin Promotions screen | [0022](../adr/0022-admin-manage-promotions.md) |
+| Receive monthly promotions | `SceneRouter`, `OffersViewController` | `PromotionController.getPromotionsForLogin`, `listMyPromotions` | `Promotion`, `PromotionDelivery` | Core sequence 4, System state | [0023](../adr/0023-monthly-promotions-on-customer-login.md) |
+| Apply a monthly offer | `PaymentViewController`, `FlightSearchViewController` | `PromotionController.listApplicablePromotions`; `BookingController.book` | `Promotion`, `BookingRequest`, `Flight`, `Payment`, `Reservation` | Activity 3, Core sequences 2 and 4 | [0023](../adr/0023-monthly-promotions-on-customer-login.md) |
 
 ---
 
@@ -483,10 +496,10 @@ Each row follows one use case from the screen to the data.
 | Quality | How the design meets it |
 | --- | --- |
 | **Usability** | One window. The sidebar shows only the screens for the user's role. Validation errors appear under the field they concern. Success is shown with a short toast. Every destructive action (cancel, archive) asks for confirmation and says exactly what will happen, e.g. "$329.00 will be refunded in full to the card ending 4242." Empty lists show an explanation instead of a blank table. One calm theme (AtlantaFX Primer Light) with an 8 px spacing scale. |
-| **Portability** | Pure Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation. A single runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`, and the Gradle wrapper fetches the JDK when needed. |
+| **Portability** | Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation. A runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`; the target machine needs JDK 21. |
 | **Maintainability** | <ul><li>Three layers with BCE stereotypes, whose dependency rules are enforced on every build (`ArchitectureTest`).</li><li>The facade keeps the UI independent of the data layer.</li><li>Repository interfaces let controls be tested against an in-memory database.</li><li>One control class per major use case, so a feature has one obvious home.</li><li>Every feature has an ADR recording its decisions ([§11](#11-design-rationale-architecture-decision-records)).</li></ul> |
-| **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card or a failed refund leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>472 automated tests (JUnit 5) cover every control method's success and failure paths, the state machines, the repositories and the schema.</li></ul> |
-| **Security** | <ul><li>Passwords: PBKDF2-HMAC-SHA512 with a per-user salt and 210,000 iterations.</li><li>The same login failure message for unknown email and wrong password, with equal timing.</li><li>Only the last 4 card digits are stored; the full number and CVV are never stored or logged.</li><li>Role checks in every control method (the UI hiding a button is only cosmetic).</li><li>Prepared statements only, never SQL built from strings.</li></ul> |
+| **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card, failed refund, or failed promotion delivery leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>463 JUnit 5 test methods cover control success and failure paths, state machines, repositories and schema behavior.</li></ul> |
+| **Security** | <ul><li>Passwords: PBKDF2-HMAC-SHA512 with a per-user salt and 210,000 iterations.</li><li>The same login failure message for unknown email and wrong password, with equal timing.</li><li>Only the last 4 card digits are stored; the full number and CVV are never stored or logged.</li><li>Role checks in every control method (the UI hiding a button is only cosmetic).</li><li>Prepared statements only, never SQL built from strings.</li><li>Discounts are recomputed by the backend from the customer's delivered offers; the client cannot submit an arbitrary discount amount.</li></ul> |
 | **Scalability** | The system is single-user by design (spec). Still, the layering allows growth without changing the business rules: the data layer could move to a server database by adding new `repository` implementations, and new payment methods or promotion strategies plug in as strategies. Searches run as single indexed SQL queries rather than loading all flights. |
 | **Testability** | `Clock` and `Random` are injected into anything that reads "now" or draws randomly, so tests are deterministic. Each test gets a fresh in-memory database (`DatabaseManager.forTesting()`). |
 
@@ -517,6 +530,10 @@ Each feature is documented by an ADR in `docs/adr/`, written when the feature is
 | [0017](../adr/0017-admin-manage-routes.md) | Admin: manage routes |
 | [0018](../adr/0018-admin-manage-flights.md) | Admin: add flights and update flight details |
 | [0019](../adr/0019-my-account.md) | My account: change password and edit own profile |
+| [0020](../adr/0020-hide-components-in-release.md) | Hide the developer Components screen in the release JAR |
+| [0021](../adr/0021-remove-flights-with-archive-refunds.md) | Remove flights with archive and refunds |
+| [0022](../adr/0022-admin-manage-promotions.md) | Admin: create, schedule and archive promotions |
+| [0023](../adr/0023-monthly-promotions-on-customer-login.md) | Monthly promotions on customer login |
 
 ---
 
@@ -524,4 +541,4 @@ Each feature is documented by an ADR in `docs/adr/`, written when the feature is
 
 ![Entity-relationship diagram](../diagrams/out/er-diagram.svg)
 
-The schema is in `backend/src/main/resources/db/schema.sql`. Money is stored as integer cents and times as ISO-8601 text.
+The schema is in `backend/src/main/resources/db/schema.sql`. Money is stored as integer cents and times as ISO-8601 text. Promotion rules store a percentage discount and optional origin/destination airport codes; a route restriction matches both directions.

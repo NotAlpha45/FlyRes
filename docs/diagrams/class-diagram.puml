@@ -57,7 +57,7 @@ package "com.flyres.control" {
     + refund(reservationId : long) : Payment
   }
   class BookingController <<control>> {
-    + BookingController(reservations : ReservationRepository, seats : SeatRepository, flights : FlightRepository, users : UserRepository, payments : PaymentController, transactions : TransactionRunner, clock : Clock, random : Random)
+    + BookingController(reservations : ReservationRepository, seats : SeatRepository, flights : FlightRepository, users : UserRepository, payments : PaymentController, transactions : TransactionRunner, clock : Clock, random : Random, promotions : PromotionRepository)
     + {static} SEAT_NOT_ON_FLIGHT : String
     + {static} TRIP_NOT_FOUND : String
     + {static} ALREADY_CANCELLED : String
@@ -120,8 +120,7 @@ package "com.flyres.control" {
     + archivePromotion(actor : User, id : long) : void
     + getPromotionsForLogin(actor : User) : List<Promotion>
     + listMyPromotions(actor : User) : List<Promotion>
-    + getPromotionsForLogin(actor : User) : List<Promotion>
-    + listMyPromotions(actor : User) : List<Promotion>
+    + listApplicablePromotions(actor : User, customerId : long, flight : Flight) : List<Promotion>
   }
   class CustomerUpdate <<record>> {
     firstName : String
@@ -258,6 +257,7 @@ package "com.flyres.domain.booking" {
     seatId : long
     expectedPriceCents : long
     payment : PaymentDetails
+    promotionId : Long [0..1]
   }
   class BookingConfirmation <<record>> {
     reservation : Reservation
@@ -414,7 +414,12 @@ package "com.flyres.domain.promotion" {
     - targetMonth : YearMonth
     - status : PromotionStatus
     - createdAt : LocalDateTime
+    - discountPercent : int
+    - originCode : String [0..1]
+    - destinationCode : String [0..1]
     + archive() : void
+    + appliesTo(origin : String, destination : String) : boolean
+    + discountedPrice(priceCents : long) : long
     + withDetails(title : String, description : String, targetMonth : YearMonth) : Promotion
   }
   enum PromotionStatus <<entity>> {
@@ -432,6 +437,9 @@ package "com.flyres.domain.promotion" {
     title : String
     description : String
     targetMonth : YearMonth
+    discountPercent : int
+    originCode : String [0..1]
+    destinationCode : String [0..1]
   }
   class PromotionOverview <<record>> {
     promotion : Promotion
@@ -635,6 +643,7 @@ package "com.flyres.ui.navigation" {
     + startSession(user : User) : void
     + refreshUser() : void
     + logout() : void
+    - findFlightsForOffer(promotion : Promotion) : void
   }
   class ViewContext <<record>> {
     backend : FlyResBackend
@@ -689,7 +698,7 @@ package "com.flyres.ui.component" {
     + {static} show(owner : Node, title : String, message : String, confirmLabel : String) : boolean
   }
   class OffersDialog <<utility>> {
-    + {static} show(owner : Node, offers : List<Promotion>) : void
+    + {static} show(owner : Node, offers : List<Promotion>, onFindFlights : Consumer<Promotion>) : void
   }
   class FormValidator {
     + field(name : String, input : Control, errorLabel : Label) : FormValidator
@@ -743,6 +752,7 @@ package "com.flyres.ui.view.search" {
   class FlightSearchViewController <<boundary>> {
     + FlightSearchViewController(context : ViewContext)
     + restore(criteria : SearchCriteria) : void
+    + searchForPromotion(promotion : Promotion) : void
   }
   class FlightDetailsViewController <<boundary>> {
     + FlightDetailsViewController(context : ViewContext)
@@ -1048,9 +1058,12 @@ PromotionsViewController ..> Toasts
 ' FLY-22: customer monthly offers
 OffersViewController --> ViewContext
 OffersViewController ..> PromotionController : listMyPromotions
+OffersViewController ..> FlightSearchViewController : searchForPromotion
 OffersDialog ..> Promotion
 SceneRouter ..> PromotionController : getPromotionsForLogin
 SceneRouter ..> OffersDialog : displays once after login
+PaymentViewController ..> PromotionController : listApplicablePromotions
+BookingController --> PromotionRepository : validates delivered offer
 CustomerManagementController --> UserRepository
 CustomerManagementController --> ReservationRepository
 CustomerManagementController --> PaymentRepository
