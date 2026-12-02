@@ -19,17 +19,21 @@ OUTPUT = HERE / "FlyRes-Design-Document.pdf"
 
 def chrome_binary() -> str:
     configured = os.environ.get("CHROME_BIN")
+    program_files = [os.environ.get(name) for name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
     candidates = [
         configured,
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        *[str(Path(base) / "Google" / "Chrome" / "Application" / "chrome.exe") for base in program_files if base],
+        *[str(Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe") for base in program_files if base],
         shutil.which("google-chrome"),
         shutil.which("chromium"),
         shutil.which("chromium-browser"),
+        shutil.which("chrome"),
     ]
     for candidate in candidates:
         if candidate and Path(candidate).is_file():
             return candidate
-    raise SystemExit("Chrome or Chromium is required. Set CHROME_BIN to its executable path.")
+    raise SystemExit("Chrome, Chromium or Edge is required. Set CHROME_BIN to its executable path.")
 
 
 def main() -> None:

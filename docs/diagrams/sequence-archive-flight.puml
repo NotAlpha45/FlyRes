@@ -11,7 +11,7 @@ control "FlightManagementController" as C <<control>>
 participant "TransactionRunner" as T
 participant "FlightRepository" as FR <<interface>>
 participant "ReservationRepository" as RR <<interface>>
-participant "PaymentRepository" as PR <<interface>>
+control "PaymentController" as PC <<control>>
 entity "Flight" as F <<entity>>
 entity "Reservation" as R <<entity>>
 
@@ -57,8 +57,8 @@ else flight can be archived
     loop each confirmed reservation
       T -> R : cancel(now)
       T -> RR : markCancelled(reservationId, now)
-      T -> PR : markRefunded(reservationId, now)
-      note right of PR : refund stored amount paid
+      T -> PC : refund(reservationId)
+      note right of PC : Payment COMPLETED → REFUNDED,\nfor the stored amount paid
     end
   end
   T --> C : ArchiveImpact

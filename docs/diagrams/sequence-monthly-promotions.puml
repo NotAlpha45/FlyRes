@@ -1,6 +1,6 @@
 @startuml sequence-monthly-promotions
 !include style.iuml
-title Sequence 4: Deliver and use monthly promotions
+title Sequence 4: Deliver and use monthly promotions (PromotionController)
 autonumber
 hide footbox
 

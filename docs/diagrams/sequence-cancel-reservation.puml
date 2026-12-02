@@ -1,6 +1,6 @@
 @startuml sequence-cancel-reservation
 !include style.iuml
-title Sequence 3: Cancel a reservation with a full refund (BookingController)
+title Sequence 5: Cancel a reservation with a full refund (BookingController)
 autonumber
 hide footbox
 

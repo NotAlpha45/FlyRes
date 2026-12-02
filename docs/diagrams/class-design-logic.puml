@@ -76,6 +76,7 @@ package "control <<control>>" {
     + getPromotionsForLogin(actor) : List<Promotion>
     + listMyPromotions(actor) : List<Promotion>
     + listApplicablePromotions(actor, customerId, flight) : List<Promotion>
+    + discountedFare(customerId, flight, promotionId) : long
   }
   class Access <<utility>> {
     ~ {static} require(actor, action, allowed : Role...) : void
@@ -241,7 +242,7 @@ BookingController --> "1" FlightRepository
 BookingController --> "1" UserRepository
 BookingController --> "1" PaymentController
 BookingController --> "1" TransactionRunner
-BookingController --> "1" PromotionRepository
+BookingController --> "1" PromotionController : discountedFare
 BookingController *-- "1" ConfirmationCodeGenerator
 PaymentController --> "1" PaymentRepository
 PaymentController ..> PaymentMethod : uses (Strategy)
@@ -259,6 +260,7 @@ FlightManagementController --> "1" TransactionRunner
 PromotionController --> "1" PromotionRepository
 PromotionController --> "1" TransactionRunner
 PromotionController --> "1" PromotionSelectionStrategy
+PromotionController --> "1" AirportRepository
 PromotionSelectionStrategy <|.. RandomPromotionSelector
 PromotionRepository <|.. SqlitePromotionRepository
 FlightManagementController ..> Access

@@ -11,6 +11,7 @@ participant "TransactionRunner" as T
 participant "<<interface>>\nFlightRepository" as FR
 participant "<<interface>>\nSeatRepository" as SR
 participant "<<interface>>\nReservationRepository" as RR
+control "PromotionController" as PROMO <<control>>
 control "PaymentController" as P <<control>>
 participant "CardPayment\n<<strategy>>" as CP
 entity "Payment" as PAY <<entity>>
@@ -19,7 +20,7 @@ participant "<<interface>>\nPaymentRepository" as PR
 
 U -> V : enter card details; Pay
 activate V
-V -> B : book(user, BookingRequest(customerId, flightId,\nseatId, expectedPriceCents, PaymentDetails))
+V -> B : book(user, BookingRequest(customerId, flightId,\nseatId, expectedPriceCents, PaymentDetails, promotionId))
 activate B
 B -> B : Access.require(CUSTOMER, AGENT)\nrequireCanActFor(user, customerId)
 B -> T : inTransaction(bookInTransaction)
@@ -31,9 +32,14 @@ T -> SR : findById(seatId), findByFlight(flightId)
 SR --> T : Seat, List<SeatAvailability>
 T -> RR : hasConfirmedOnFlight(customerId, flightId)
 RR --> T : false
-note over T : flight available, seat on flight and free,\nno seat yet, price unchanged:\notherwise throw BookingException (rollback)
+opt promotionId given (ADR-0024)
+  T -> PROMO : discountedFare(customerId, flight, promotionId)
+  PROMO --> T : fare less the offer's discount
+  note right of PROMO : offer not delivered this month,\narchived or off-route:\nBookingException (rollback)
+end
+note over T : flight available, seat on flight and free,\nno seat yet, fare as shown:\notherwise throw BookingException (rollback)
 
-T -> P : processPayment(user, PaymentDetails, priceCents)
+T -> P : processPayment(user, PaymentDetails, fare)
 activate P
 P -> CP ** : new CardPayment(details)
 P -> CP : validate(clock)
@@ -57,7 +63,7 @@ else approved
   P --> T : Payment (unsaved)
   deactivate P
 
-  T -> R ** : Reservation.pending(customerId, seat, flight, price)
+  T -> R ** : Reservation.pending(customerId, seat, flight, fare)
   T -> RR : ConfirmationCodeGenerator.next(reservations)\n(existsByCode until a free code)
   RR --> T : "MK7Q2D"
   T -> R : confirm(code, now)
