@@ -7,6 +7,7 @@ import com.flyres.control.CustomerManagementController;
 import com.flyres.control.FlightManagementController;
 import com.flyres.control.FlightSearchController;
 import com.flyres.control.PaymentController;
+import com.flyres.control.PromotionController;
 import com.flyres.data.DatabaseManager;
 import com.flyres.data.TransactionRunner;
 import com.flyres.data.sqlite.SqliteAircraftRepository;
@@ -14,6 +15,7 @@ import com.flyres.data.sqlite.SqliteAirlineRepository;
 import com.flyres.data.sqlite.SqliteAirportRepository;
 import com.flyres.data.sqlite.SqliteFlightRepository;
 import com.flyres.data.sqlite.SqlitePaymentRepository;
+import com.flyres.data.sqlite.SqlitePromotionRepository;
 import com.flyres.data.sqlite.SqliteReservationRepository;
 import com.flyres.data.sqlite.SqliteRouteRepository;
 import com.flyres.data.sqlite.SqliteSeatRepository;
@@ -22,6 +24,7 @@ import com.flyres.repository.AirlineRepository;
 import com.flyres.repository.AirportRepository;
 import com.flyres.repository.FlightRepository;
 import com.flyres.repository.PaymentRepository;
+import com.flyres.repository.PromotionRepository;
 import com.flyres.repository.ReservationRepository;
 import com.flyres.repository.SeatRepository;
 import com.flyres.repository.UserRepository;
@@ -43,6 +46,7 @@ public final class FlyResBackend implements AutoCloseable {
     private final BookingController booking;
     private final CustomerManagementController customers;
     private final FlightManagementController flightManagement;
+    private final PromotionController promotions;
 
     /** Builds the backend on the given database with the system clock. */
     public FlyResBackend(DatabaseManager database) {
@@ -72,6 +76,9 @@ public final class FlyResBackend implements AutoCloseable {
         this.flightManagement = new FlightManagementController(new SqliteAircraftRepository(database), airlines,
                 new SqliteRouteRepository(database), airports, flights, seats, reservations, payments,
                 new TransactionRunner(database), clock);
+        PromotionRepository promotionRepository = new SqlitePromotionRepository(database);
+        this.promotions = new PromotionController(promotionRepository, new TransactionRunner(database), clock,
+                new SecureRandom());
     }
 
     /** Builds the backend on the shared production database. */
@@ -107,6 +114,11 @@ public final class FlyResBackend implements AutoCloseable {
     /** Administrator flight management: aircraft, routes and flights. */
     public FlightManagementController flightManagement() {
         return flightManagement;
+    }
+
+    /** Administrator promotion management. */
+    public PromotionController promotions() {
+        return promotions;
     }
 
     /** Releases the database connection. */

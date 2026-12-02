@@ -31,6 +31,7 @@ public enum ViewId {
     FLIGHT_EDIT("Edit flight", "admin/FlightFormView.fxml", true),
     ROUTES("Routes", "admin/RoutesView.fxml", true, Role.ADMIN),
     AIRCRAFT("Aircraft", "admin/AircraftView.fxml", true, Role.ADMIN),
+    PROMOTIONS("Promotions", "admin/PromotionsView.fxml", true, Role.ADMIN),
     /** Opened from Customers; not listed in the sidebar. */
     CUSTOMER_PROFILE("Customer profile", "customers/CustomerProfileView.fxml", true),
     /** Opened from Customers (New customer); not listed in the sidebar. */
