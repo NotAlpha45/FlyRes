@@ -44,3 +44,4 @@ This folder is FlyRes's design log. Each record (ADR) explains **what a feature 
 | [0023](0023-monthly-promotions-on-customer-login.md) | Monthly promotions on customer login | FLY-22 | Accepted |
 | [0024](0024-promotion-discounts-at-payment.md) | Promotion discounts at payment | FLY-22 | Accepted |
 | [0025](0025-release-submission-package.md) | Build a platform-specific release submission package | FLY-24 | Accepted |
+| [0026](0026-role-based-home-dashboards.md) | Role-based Home dashboards | FLY-25 | Accepted |
