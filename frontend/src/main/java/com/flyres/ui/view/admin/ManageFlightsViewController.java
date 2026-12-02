@@ -213,8 +213,9 @@ public class ManageFlightsViewController {
             } else if (archived.reservationsToCancel() == 0) {
                 Toasts.success(flightTable, flight.getFlightNumber() + " removed.");
             } else {
+                int count = archived.reservationsToCancel();
                 Toasts.success(flightTable, flight.getFlightNumber() + " removed. "
-                        + archived.reservationsToCancel() + " reservations refunded.");
+                        + count + (count == 1 ? " reservation" : " reservations") + " refunded.");
             }
             onShow();
         } catch (BookingException | NotFoundException | AccessDeniedException e) {

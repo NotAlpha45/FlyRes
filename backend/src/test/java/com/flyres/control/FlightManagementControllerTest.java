@@ -98,8 +98,8 @@ class FlightManagementControllerTest {
         now = Clock.fixed(Clock.systemDefaultZone().instant(), Clock.systemDefaultZone().getZone());
         management = new FlightManagementController(new SqliteAircraftRepository(database),
                 new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
-                new SqliteAirportRepository(database), flights, seats, reservations, payments,
-                new TransactionRunner(database), now);
+                new SqliteAirportRepository(database), flights, seats, reservations,
+                new PaymentController(payments, now), new TransactionRunner(database), now);
         admin = user(1);
     }
 
@@ -378,7 +378,8 @@ class FlightManagementControllerTest {
         };
         FlightManagementController failing = new FlightManagementController(new SqliteAircraftRepository(database),
                 new SqliteAirlineRepository(database), failingSecondInsert, new SqliteAirportRepository(database),
-                flights, seats, new TransactionRunner(database), Clock.systemDefaultZone());
+                flights, seats, reservations, new PaymentController(payments, now), new TransactionRunner(database),
+                Clock.systemDefaultZone());
 
         assertThrows(DataAccessException.class, () -> failing.addRoute(admin, "YYC", "YHZ", true));
 
@@ -573,7 +574,8 @@ class FlightManagementControllerTest {
         };
         FlightManagementController failing = new FlightManagementController(new SqliteAircraftRepository(database),
                 new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
-                new SqliteAirportRepository(database), flights, failingSeats, new TransactionRunner(database), now);
+                new SqliteAirportRepository(database), flights, failingSeats, reservations,
+                new PaymentController(payments, now), new TransactionRunner(database), now);
 
         assertThrows(DataAccessException.class, () -> failing.createFlight(admin, ws205()));
 
@@ -633,7 +635,8 @@ class FlightManagementControllerTest {
         Clock later = Clock.offset(now, java.time.Duration.ofDays(30));
         FlightManagementController inAMonth = new FlightManagementController(new SqliteAircraftRepository(database),
                 new SqliteAirlineRepository(database), new SqliteRouteRepository(database),
-                new SqliteAirportRepository(database), flights, seats, new TransactionRunner(database), later);
+                new SqliteAirportRepository(database), flights, seats, reservations,
+                new PaymentController(payments, later), new TransactionRunner(database), later);
 
         BookingException e = assertThrows(BookingException.class, () -> inAMonth.updateFlight(admin, 1,
                 new FlightUpdate(tomorrowAt(7, 0).plusDays(40), tomorrowAt(8, 30).plusDays(40), 18900)));
@@ -685,7 +688,7 @@ class FlightManagementControllerTest {
         FlightManagementController inThreeDays = new FlightManagementController(
                 new SqliteAircraftRepository(database), new SqliteAirlineRepository(database),
                 new SqliteRouteRepository(database), new SqliteAirportRepository(database), flights, seats,
-                new TransactionRunner(database), later);
+                reservations, new PaymentController(payments, later), new TransactionRunner(database), later);
         LocalDate today = LocalDate.now(now);
 
         List<FlightSummary> departed = inThreeDays.listFlights(admin, today, today.plusDays(30),
@@ -771,7 +774,7 @@ class FlightManagementControllerTest {
         FlightManagementController inAMonth = new FlightManagementController(
                 new SqliteAircraftRepository(database), new SqliteAirlineRepository(database),
                 new SqliteRouteRepository(database), new SqliteAirportRepository(database), flights, seats,
-                reservations, payments, new TransactionRunner(database), later);
+                reservations, new PaymentController(payments, later), new TransactionRunner(database), later);
 
         ArchiveImpact impact = inAMonth.archiveFlight(admin, 3);
 
@@ -817,7 +820,7 @@ class FlightManagementControllerTest {
         FlightManagementController failing = new FlightManagementController(
                 new SqliteAircraftRepository(database), new SqliteAirlineRepository(database),
                 new SqliteRouteRepository(database), new SqliteAirportRepository(database), flights, seats,
-                reservations, failingPayments, new TransactionRunner(database), now);
+                reservations, new PaymentController(failingPayments, now), new TransactionRunner(database), now);
 
         assertThrows(DataAccessException.class, () -> failing.archiveFlight(admin, 3));
 
@@ -828,6 +831,32 @@ class FlightManagementControllerTest {
                 payments.findByReservationId(1).orElseThrow().getStatus());
         assertEquals(PaymentStatus.COMPLETED,
                 payments.findByReservationId(3).orElseThrow().getStatus());
+    }
+
+    @Test
+    void archiveFlight_skipsAlreadyCancelled() {
+        java.time.LocalDateTime earlier = java.time.LocalDateTime.now(now).minusDays(1).withNano(0);
+        reservations.markCancelled(1, earlier);
+        payments.markRefunded(1, earlier);
+        long remaining = reservations.findById(3).orElseThrow().getAmountCents();
+
+        ArchiveImpact impact = management.archiveFlight(admin, 3);
+
+        assertEquals(new ArchiveImpact(1, remaining), impact);
+        assertEquals(Optional.of(earlier), reservations.findById(1).orElseThrow().getCancelledAt());
+        assertEquals(Optional.of(earlier), payments.findByReservationId(1).orElseThrow().getRefundedAt());
+        assertEquals(ReservationStatus.CANCELLED, reservations.findById(3).orElseThrow().getStatus());
+        assertEquals(PaymentStatus.REFUNDED, payments.findByReservationId(3).orElseThrow().getStatus());
+    }
+
+    @Test
+    void archiveFlight_unknownFlight_throwsNotFoundException() {
+        assertThrows(NotFoundException.class, () -> management.archiveFlight(admin, 9999));
+    }
+
+    @Test
+    void previewArchive_asAgent_throwsAccessDeniedException() {
+        assertThrows(AccessDeniedException.class, () -> management.previewArchive(user(2), 3));
     }
 
     @Test

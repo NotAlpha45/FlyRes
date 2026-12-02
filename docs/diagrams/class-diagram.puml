@@ -98,7 +98,7 @@ package "com.flyres.control" {
     + {static} ROUTE_EXISTS : String
     + {static} FLIGHT_NOT_FOUND : String
     + {static} FLIGHT_NOT_EDITABLE : String
-    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, flights : FlightRepository, seats : SeatRepository, reservations : ReservationRepository, payments : PaymentRepository, transactions : TransactionRunner, clock : Clock)
+    + FlightManagementController(aircraft : AircraftRepository, airlines : AirlineRepository, routes : RouteRepository, airports : AirportRepository, flights : FlightRepository, seats : SeatRepository, reservations : ReservationRepository, payments : PaymentController, transactions : TransactionRunner, clock : Clock)
     + listFlights(actor : User, from : LocalDate, to : LocalDate, filter : FlightStatusFilter) : List<FlightSummary>
     + createFlight(actor : User, request : FlightRequest) : Flight
     + updateFlight(actor : User, flightId : long, update : FlightUpdate) : Flight
@@ -984,7 +984,7 @@ RoutesViewController ..> Toasts
 FlightManagementController --> FlightRepository
 FlightManagementController --> SeatRepository
 FlightManagementController --> ReservationRepository
-FlightManagementController --> PaymentRepository
+FlightManagementController --> PaymentController : refund
 FlightManagementController ..> ArchiveImpact : creates
 FlightManagementController ..> FlightRequest
 FlightManagementController ..> FlightUpdate
