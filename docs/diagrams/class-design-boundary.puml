@@ -17,6 +17,9 @@ package "ui.view.auth" as auth {
 package "ui.view.account" as account {
   class AccountViewController <<boundary>>
 }
+package "ui.view.home" as home {
+  class HomeViewController <<boundary>>
+}
 package "ui.view.search + booking" as booking {
   class FlightSearchViewController <<boundary>>
   class FlightDetailsViewController <<boundary>>
@@ -79,6 +82,10 @@ LoginViewController ..> AuthenticationController
 RegisterViewController ..> AuthenticationController
 AccountViewController ..> AuthenticationController
 AccountViewController ..> CustomerManagementController
+HomeViewController ..> BookingController
+HomeViewController ..> PromotionController
+HomeViewController ..> FlightSearchController
+HomeViewController ..> FlightManagementController
 FlightSearchViewController ..> FlightSearchController
 FlightDetailsViewController ..> FlightSearchController
 PaymentViewController ..> BookingController

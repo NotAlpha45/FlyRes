@@ -46,6 +46,7 @@ package "Presentation layer (frontend module)" as PL {
     class CustomerProfileViewController
     class CustomerFormViewController
     class ScheduleViewController
+    class HomeViewController
     class AccountViewController
     class AircraftViewController
     class RoutesViewController

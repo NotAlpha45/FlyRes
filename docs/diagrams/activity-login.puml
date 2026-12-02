@@ -60,7 +60,8 @@ else (ADMIN)
   :Sidebar: Home, Flight schedule, Flights,
   Routes, Aircraft, My account;
 endif
-:Show Home;
+:Show the role's Home dashboard
+(HomeViewController, FLY-25);
 |User|
 :Work in the app;
 :Log out;
