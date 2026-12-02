@@ -4,6 +4,13 @@
 !pragma layout smetana
 title FlyRes use cases (spec §3.1–3.7)
 left to right direction
+' Smetana routes some long actor edges (User to Log in, the agent to Search flights and the schedule) in arcs above
+' the top node; it sizes the image from the nodes, so without this top margin those arcs were cut off.
+<style>
+document {
+  Margin 110 10 10 10
+}
+</style>
 
 actor "Customer" as Customer
 actor "Flight agent" as Agent
