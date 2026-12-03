@@ -140,9 +140,11 @@ Error branches:
 
 Error branches, each rolling back the transaction:
 - flight no longer available;
+- seat not on this flight;
 - seat just taken;
 - traveller already booked on the flight;
-- fare changed, offer expired or not eligible;
+- offer no longer available for this flight;
+- fare changed;
 - payment invalid or declined.
 
 ### 2.5 Activity 4 — Make a payment
@@ -235,9 +237,9 @@ Every underlined name matches a class or method in the code under the same name.
 
 - **A1. Invalid search criteria (step 1).** The control throws a <ins>ValidationException</ins>, and each error is shown under its field.
 - **A2. Flight no longer available (steps 2, 5).** It departed or was archived after the search. A toast says so, and the user returns to the search.
-- **A3. Seat just taken (step 5).** Someone booked the seat first. The transaction rolls back with a <ins>BookingException</ins>, and the seat map reloads.
+- **A3. Seat just taken or not on this flight (step 5).** Someone booked the seat first, or the seat belongs to another flight. The transaction rolls back with a <ins>BookingException</ins> ("Seat 12A was just taken" or "That seat is not on this flight"), and the seat map reloads.
 - **A4. Already booked (step 5).** The customer already has a seat on this flight. The booking is refused.
-- **A5. Fare or offer changed (step 5).** The flight fare changed, or the offer is no longer delivered, current or route-eligible. The request is rejected and nothing is charged.
+- **A5. Offer or fare changed (step 5).** The offer is no longer delivered, current or route-eligible ("That offer is no longer available for this flight."), or the fare changed ("The fare changed to $X. Review and try again."). The request is rejected and nothing is charged.
 - **A6. Invalid card (step 6).** All invalid fields are reported at once and nothing is charged.
 - **A7. Card declined (step 6).** The <ins>Payment</ins> calls <ins><ins>fail()</ins></ins>, and the transaction rolls back. The user sees "Your card was declined. No charge was made." and the CVV is cleared.
 - **A8. Agent books for a customer.** The agent starts from the customer's profile (<ins>CustomerProfileViewController</ins>). The request carries the customer's id, and the BookingController checks that the agent may act for that customer.

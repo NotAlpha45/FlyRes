@@ -34,15 +34,17 @@ repeat
   partition "One database transaction (TransactionRunner)" {
     if (Checked in this order:
     flight still SCHEDULED and not departed,
-    seat on this flight and still free,
+    seat on this flight, seat still free,
     traveller has no seat on this flight yet,
-    offer delivered, current and route-eligible
-    and total still correct?) then (no)
+    offer still delivered, current and route-eligible,
+    total unchanged?) then (no)
       :Roll back and toast the first rule broken:
       "This flight is no longer available." (back to search),
-      "Seat 12A was just taken" (back to the seat map),
-      "You already have a seat on this flight.",
-      or the offer or fare changed;
+      "That seat is not on this flight. Pick a seat from the map.",
+      "Seat 12A was just taken. Pick another seat." (back to the seat map),
+      "You already have a seat on this flight." (agent: "This customer ..."),
+      "That offer is no longer available for this flight.",
+      "The fare changed to $X. Review and try again.";
       stop
     else (yes)
     endif

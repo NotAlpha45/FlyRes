@@ -49,7 +49,7 @@ package "Data layer (backend module)" as DL {
     class "DatabaseManager <<singleton>>, TransactionRunner" as DataClasses
   }
   package "com.flyres.data.sqlite" as sqlite {
-    class "one Sqlite…Repository per repository interface (10)" as SqliteClasses
+    class "SqliteUserRepository, SqliteFlightRepository, SqliteSeatRepository,\nSqliteReservationRepository, SqlitePaymentRepository,\nSqliteAirportRepository, SqliteAirlineRepository, SqliteAircraftRepository,\nSqliteRouteRepository, SqlitePromotionRepository" as SqliteClasses
   }
 }
 
@@ -62,6 +62,7 @@ PL ..> BL : rule 1: FlyResBackend, control,\ndomain and common.exception only
 
 root ..> control : constructs
 root ..> sqlite : injects implementations
+root ..> data : DatabaseManager,\nTransactionRunner
 
 control ..> repo : rule 3: interfaces only
 control ..> data : TransactionRunner
