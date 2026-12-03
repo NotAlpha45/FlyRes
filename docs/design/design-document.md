@@ -4,6 +4,8 @@ ENSF 614 term project, University of Calgary, Fall 2026.
 
 | | |
 | --- | --- |
+| **Group** | 16 |
+| **Members** | Arman Hossain Dipu Khan<br>Maheen Mashrur Hoque<br>Lila Sanjay Kumar Gorlie |
 | **System** | FlyRes, a desktop flight reservation system |
 | **Stack** | Java 21, JavaFX 21 with the AtlantaFX Primer Light theme, SQLite (embedded) |
 | **Source of every diagram** | `docs/diagrams/*.puml` (PlantUML), rendered with `./gradlew renderDiagrams` |
@@ -107,7 +109,8 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
    - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
    - **Remove outdated flights:** archive any non-archived flight. Upcoming confirmed reservations are cancelled and refunded in the same transaction; departed trips and payments remain unchanged.
 9. **My account.** Any user changes their own password (current password required; a new hash and salt are stored). Customers also edit their own contact details, with the same rules as an agent's edit.
-10. **Promotions.** Administrators create promotions, schedule each for a month, edit them before any customer has seen them, and archive them (FLY-21). A promotion is news only or carries a percentage discount, optionally limited to one route. On a customer's first login of the month, FlyRes delivers up to three of that month's promotions (FLY-22). At payment, the customer (or an agent booking for them) can apply a delivered discount that covers the flight's route; the backend recomputes the fare before charging it (ADR-0024).
+10. **Home dashboards** (FLY-25). After login each role lands on its own Home: a customer sees their next trip, the number of upcoming trips and this month's offers; an agent sees today's remaining departures with their load and a customer search; an administrator sees today's and the next 30 days' scheduled flights, this and next month's promotions, and shortcuts to New flight and New promotion. Home only reads through existing control methods and is rebuilt each time it opens.
+11. **Promotions.** Administrators create promotions, schedule each for a month, edit them before any customer has seen them, and archive them (FLY-21). A promotion is news only or carries a percentage discount, optionally limited to one route. On a customer's first login of the month, FlyRes delivers up to three of that month's promotions (FLY-22). At payment, the customer (or an agent booking for them) can apply a delivered discount that covers the flight's route; the backend recomputes the fare before charging it (ADR-0024).
 
 The four activity diagrams below cover processes 1–4 with their error branches.
 
@@ -137,9 +140,11 @@ Error branches:
 
 Error branches, each rolling back the transaction:
 - flight no longer available;
+- seat not on this flight;
 - seat just taken;
 - traveller already booked on the flight;
-- fare changed, offer expired or not eligible;
+- offer no longer available for this flight;
+- fare changed;
 - payment invalid or declined.
 
 ### 2.5 Activity 4 — Make a payment
@@ -232,9 +237,9 @@ Every underlined name matches a class or method in the code under the same name.
 
 - **A1. Invalid search criteria (step 1).** The control throws a <ins>ValidationException</ins>, and each error is shown under its field.
 - **A2. Flight no longer available (steps 2, 5).** It departed or was archived after the search. A toast says so, and the user returns to the search.
-- **A3. Seat just taken (step 5).** Someone booked the seat first. The transaction rolls back with a <ins>BookingException</ins>, and the seat map reloads.
+- **A3. Seat just taken or not on this flight (step 5).** Someone booked the seat first, or the seat belongs to another flight. The transaction rolls back with a <ins>BookingException</ins> ("Seat 12A was just taken" or "That seat is not on this flight"), and the seat map reloads.
 - **A4. Already booked (step 5).** The customer already has a seat on this flight. The booking is refused.
-- **A5. Fare or offer changed (step 5).** The flight fare changed, or the offer is no longer delivered, current or route-eligible. The request is rejected and nothing is charged.
+- **A5. Offer or fare changed (step 5).** The offer is no longer delivered, current or route-eligible ("That offer is no longer available for this flight."), or the fare changed ("The fare changed to $X. Review and try again."). The request is rejected and nothing is charged.
 - **A6. Invalid card (step 6).** All invalid fields are reported at once and nothing is charged.
 - **A7. Card declined (step 6).** The <ins>Payment</ins> calls <ins><ins>fail()</ins></ins>, and the transaction rolls back. The user sees "Your card was declined. No charge was made." and the CVV is cleared.
 - **A8. Agent books for a customer.** The agent starts from the customer's profile (<ins>CustomerProfileViewController</ins>). The request carries the customer's id, and the BookingController checks that the agent may act for that customer.
@@ -371,8 +376,8 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 - **Logged in:** one sub-state per role.
   - A customer session starts with the monthly promotions check (FLY-22).
   - An agent session can enter and leave the "booking for a customer" mode.
-  - An admin session manages flights, routes and aircraft; promotions are planned (FLY-21).
-  - Every role can open My account.
+  - An admin session manages flights, routes, aircraft and promotions.
+  - Every role starts on its own Home dashboard (FLY-25) and can open My account.
 - **Exit.**
 
 ### 6.2 Payment
@@ -407,25 +412,41 @@ Illegal calls throw `IllegalStateException`, and `ReservationTest` covers them.
 
 ## 7. Class diagrams and design patterns
 
-The class diagram is shown as three views so it stays readable. Each view has attributes and operations, but not constructors, getters, exceptions, JavaFX types or collections as classes.
+The class diagram is shown as five views, one per part of the design, so each stays readable on its page. Each view has attributes and operations, but not constructors, getters, exceptions, JavaFX types or collections as classes. Where a view refers to a class detailed in another, it names it in a small "from diagram N" box (diagram 2) or as a field type (diagram 3).
 
 The complete, feature-maintained map of every class, including UI components and constructors, is `docs/diagrams/class-diagram.puml`.
 
-### 7.1 Entities
+### 7.1 Users and the flight network
 
-![Class diagram: entities](../diagrams/out/class-design-entities.svg)
+![Class diagram 1: users and the flight network](../diagrams/out/class-design-users-flights.svg)
 
-### 7.2 Facade, controls, strategies and data access
+The `User` hierarchy is built by the **Factory** `UserFactory` from the single `users` table. A `Flight` flies one `Route` with one `Aircraft` and owns one `Seat` per position of the aircraft's layout.
 
-![Class diagram: logic and data access](../diagrams/out/class-design-logic.svg)
+### 7.2 Bookings, payments and promotions
 
-### 7.3 Boundaries
+![Class diagram 2: bookings, payments and promotions](../diagrams/out/class-design-booking.svg)
 
-![Class diagram: boundaries](../diagrams/out/class-design-boundary.svg)
+`Reservation` and `Payment` follow the **State** pattern ([§6](#6-state-transition-diagrams)). A reservation keeps the amount paid, which a monthly offer may have lowered (ADR-0024).
+
+### 7.3 Facade, controls and strategies
+
+![Class diagram 3: facade, controls and strategies](../diagrams/out/class-design-controls.svg)
+
+Each control's fields are the collaborators `FlyResBackend` passes to its constructor; the repository types are detailed in diagram 4. Arrows show where one control uses another (booking uses payments and promotions; archiving a flight refunds through `PaymentController`) and the two **Strategy** patterns. Every control method that a role restricts first calls `Access.require(actor, action, roles…)`, which throws `AccessDeniedException`.
+
+### 7.4 Repositories and data access
+
+![Class diagram 4: repositories and data access](../diagrams/out/class-design-data.svg)
+
+The **Repository** pattern: one interface per aggregate, realised by one `Sqlite…Repository` each, all sharing the **Singleton** `DatabaseManager` connection. `TransactionRunner` wraps multi-step writes.
+
+### 7.5 Boundaries
+
+![Class diagram 5: boundaries](../diagrams/out/class-design-boundary.svg)
 
 Boundaries are grouped by feature package, and each arrow means "calls this control". The exact control method behind every screen is listed in the traceability table ([§9](#9-traceability)).
 
-### 7.4 Design patterns
+### 7.6 Design patterns
 
 | Pattern | Where | Why |
 | --- | --- | --- |
@@ -445,7 +466,7 @@ Boundaries are grouped by feature package, and each arrow means "calls this cont
 
 Every class is public unless marked `<<package-private>>`. Only three are: `Access`, `ConfirmationCodeGenerator` and `CustomerFields`, all in `control`.
 
-The dependency arrows are exactly the ones that `ArchitectureTest` (ArchUnit) allows. The build fails if code breaks them:
+The arrows show the main dependencies that `ArchitectureTest` (ArchUnit) allows; a note lists the rest, which nearly every package has, so the diagram stays readable. The build fails if code breaks these rules:
 
 | Rule | Statement |
 | --- | --- |
@@ -481,6 +502,7 @@ Each row follows one use case from the screen to the data.
 | Manage aircraft | `AircraftViewController` | `FlightManagementController.listAircraft`, `listAirlines`, `addAircraft`, `updateAircraft` | `Aircraft`, `Airline` (`AircraftRequest`, `AircraftOverview`) | — | [0016](../adr/0016-admin-manage-aircraft.md) |
 | Manage routes | `RoutesViewController` | `FlightManagementController.listRoutes`, `listAirports`, `addRoute` | `Route`, `Airport` (`RouteOverview`) | — | [0017](../adr/0017-admin-manage-routes.md) |
 | Add flight, Update flight details | `ManageFlightsViewController`, `FlightFormViewController` | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | `Flight`, `Seat`, `Route`, `Aircraft` (`FlightRequest`, `FlightUpdate`, `FlightSummary`) | Sequence 7 | [0018](../adr/0018-admin-manage-flights.md) |
+| See my Home dashboard | `HomeViewController` | Customer: `BookingController.listMyReservations`, `PromotionController.listMyPromotions`; Agent: `FlightSearchController.getSchedule`; Admin: `FlightManagementController.listFlights`, `PromotionController.listPromotions` | `Reservation`, `Promotion`, `FlightSummary` | Activity 1, System state | [0026](../adr/0026-role-based-home-dashboards.md) |
 | Manage my account | `AccountViewController` | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | `User`, `Customer` | System state | [0019](../adr/0019-my-account.md) |
 | Remove outdated flight | `ManageFlightsViewController` | `FlightManagementController.previewArchive`, `archiveFlight` | `Flight`, `ArchiveImpact`, `Reservation`, `Payment` | Scenario 3, Sequence 3 | [0021](../adr/0021-remove-flights-with-archive-refunds.md) |
 | Manage promotions | `PromotionsViewController` | `PromotionController.listPromotions`, `createPromotion`, `updatePromotion`, `archivePromotion` | `Promotion`, `PromotionRequest`, `PromotionOverview` | — | [0022](../adr/0022-admin-manage-promotions.md) |
@@ -493,10 +515,10 @@ Each row follows one use case from the screen to the data.
 
 | Quality | How the design meets it |
 | --- | --- |
-| **Usability** | One window. The sidebar shows only the screens for the user's role. Validation errors appear under the field they concern. Success is shown with a short toast. Every destructive action (cancel, archive) asks for confirmation and says exactly what will happen, e.g. "$329.00 will be refunded in full to the card ending 4242." Empty lists show an explanation instead of a blank table. One calm theme (AtlantaFX Primer Light) with an 8 px spacing scale. |
-| **Portability** | Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation. A runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`; the target machine needs JDK 21. |
+| **Usability** | One window. Each role lands on a Home dashboard with its most useful information and next actions, and the sidebar shows only the screens for that role. Validation errors appear under the field they concern. Success is shown with a short toast. Every destructive action (cancel, archive) asks for confirmation and says exactly what will happen, e.g. "$329.00 will be refunded in full to the card ending 4242." Empty lists show an explanation instead of a blank table. One calm theme (AtlantaFX Primer Light) with an 8 px spacing scale. |
+| **Portability** | Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation. A runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`, and `./gradlew packageSubmission` bundles it with the source ZIP; the target machine needs JDK 21. The JAR carries the JavaFX libraries of the OS it was built on, so it is built once per platform (ADR-0025). The database lives under the user's home folder, so the JAR runs from any directory. |
 | **Maintainability** | <ul><li>Three layers with BCE stereotypes, whose dependency rules are enforced on every build (`ArchitectureTest`).</li><li>The facade keeps the UI independent of the data layer.</li><li>Repository interfaces let controls be tested against an in-memory database.</li><li>One control class per major use case, so a feature has one obvious home.</li><li>Every feature has an ADR recording its decisions ([§11](#11-design-rationale-architecture-decision-records)).</li></ul> |
-| **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card, failed refund, or failed promotion delivery leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>532 automated tests (JUnit 5) cover every control method's success and failure paths, the state machines, the repositories, the schema and its upgrade step.</li></ul> |
+| **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card, failed refund, or failed promotion delivery leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>531 automated tests (JUnit 5) cover every control method's success and failure paths, the state machines, the repositories, the schema and its upgrade step.</li></ul> |
 | **Security** | <ul><li>Passwords: PBKDF2-HMAC-SHA512 with a per-user salt and 210,000 iterations.</li><li>The same login failure message for unknown email and wrong password, with equal timing.</li><li>Only the last 4 card digits are stored; the full number and CVV are never stored or logged.</li><li>Role checks in every control method (the UI hiding a button is only cosmetic).</li><li>Prepared statements only, never SQL built from strings.</li><li>Discounts are recomputed by the backend from the customer's delivered offers; the client cannot submit an arbitrary discount amount.</li></ul> |
 | **Scalability** | The system is single-user by design (spec). Still, the layering allows growth without changing the business rules: the data layer could move to a server database by adding new `repository` implementations, and new payment methods or promotion strategies plug in as strategies. Searches run as single indexed SQL queries rather than loading all flights. |
 | **Testability** | `Clock` and `Random` are injected into anything that reads "now" or draws randomly, so tests are deterministic. Each test gets a fresh in-memory database (`DatabaseManager.forTesting()`). |
@@ -533,6 +555,8 @@ Each feature is documented by an ADR in `docs/adr/`, written when the feature is
 | [0022](../adr/0022-admin-manage-promotions.md) | Admin: create, schedule and archive promotions |
 | [0023](../adr/0023-monthly-promotions-on-customer-login.md) | Monthly promotions on customer login |
 | [0024](../adr/0024-promotion-discounts-at-payment.md) | Promotion discounts at payment |
+| [0025](../adr/0025-release-submission-package.md) | Build a platform-specific release submission package |
+| [0026](../adr/0026-role-based-home-dashboards.md) | Role-based Home dashboards |
 
 ---
 

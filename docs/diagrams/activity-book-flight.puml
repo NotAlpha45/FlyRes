@@ -1,6 +1,7 @@
 @startuml activity-book-flight
 !include style.iuml
 title Activity 3: Book a flight
+' Each if/else branch stays in one swimlane; lanes change only between branches, so no flow is drawn in the wrong lane.
 
 |Customer or Agent|
 start
@@ -16,12 +17,13 @@ eligible for this route (or none);
 |Customer or Agent|
 if (Choose an eligible offer?) then (yes)
   :Select offer;
-  |FlyRes|
-  :Show discounted total;
-  |Customer or Agent|
 else (no)
   :Keep listed fare;
 endif
+|FlyRes|
+:Show the total (discounted when an offer is selected);
+
+|Customer or Agent|
 repeat
   :Enter card details;
   :Pay the shown total;
@@ -30,28 +32,21 @@ repeat
   (role check: customer for self,
   agent for any customer);
   partition "One database transaction (TransactionRunner)" {
-    if (Flight still SCHEDULED and not departed?) then (no)
-      :Roll back;
-      :Toast "This flight is no longer available.",
-      return to search;
+    if (Checked in this order:
+    flight still SCHEDULED and not departed,
+    seat on this flight, seat still free,
+    traveller has no seat on this flight yet,
+    offer still delivered, current and route-eligible,
+    total unchanged?) then (no)
+      :Roll back and toast the first rule broken:
+      "This flight is no longer available." (back to search),
+      "That seat is not on this flight. Pick a seat from the map.",
+      "Seat 12A was just taken. Pick another seat." (back to the seat map),
+      "You already have a seat on this flight." (agent: "This customer ..."),
+      "That offer is no longer available for this flight.",
+      "The fare changed to $X. Review and try again.";
       stop
-    endif
-    if (Seat on this flight and still free?) then (no)
-      :Roll back;
-      :Toast "Seat 12A was just taken",
-      return to the seat map;
-      stop
-    endif
-    if (Traveller already has a seat on this flight?) then (yes)
-      :Roll back;
-      :Toast "You already have a seat on this flight.";
-      stop
-    endif
-    if (Offer delivered, current and route-eligible;
-    total still correct?) then (no)
-      :Roll back;
-      :Toast offer or fare changed;
-      stop
+    else (yes)
     endif
     :Make the payment
     (Activity 4: Make a payment);

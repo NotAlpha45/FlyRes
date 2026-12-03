@@ -27,7 +27,7 @@ After every feature merge into `master`:
 ### Sync checklist for a new feature
 
 - [ ] **Use cases:** mark the use case "Done" in §3.2, and update the diagram if a requirement changed.
-- [ ] **Class views:** add new public classes and control methods to the matching `class-design-*.puml`.
+- [ ] **Class views:** add new public classes and control methods to the matching `class-design-*.puml` (users-flights, booking, controls, data, boundary). Keep each one readable on a page: the export prints its label size.
 - [ ] **Package diagram:** add new packages or classes.
 - [ ] **Sequences:** add or replace a sequence if the feature is a major use case (archive flight).
 - [ ] **State diagrams:** update them if a state machine changed.
@@ -57,7 +57,16 @@ python -m pip install -r docs/design/requirements.txt  # the Markdown package
 python docs/design/export_pdf.py                      # writes docs/design/FlyRes-Design-Document.pdf
 ```
 
-It finds Chrome on macOS, Windows and Linux; set `CHROME_BIN` to the executable if it is elsewhere. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
+It finds Chrome or Edge on macOS, Windows and Linux; set `CHROME_BIN` to the executable if it is elsewhere.
+
+How it lays out diagrams, so their labels stay readable (PlantUML text is about 9 pt at full size):
+
+- A diagram whose labels stay at 7 pt or more in the A4 text column stays inline.
+- Any other diagram gets a page of its own, with its section heading on top and, when it is short, the explanation that follows it. Every diagram page is A3 landscape, so the PDF has only two page sizes: A4 portrait for text and A3 landscape for diagrams. Diagrams are never enlarged past 100 %; the densest ones come out at 4-6 pt, and since they are vector graphics they stay sharp when zoomed in. An explanation joins the page only if it costs at most 15 % of the diagram's size and the labels stay at 7.5 pt or more.
+- The script prints each diagram's page and label size.
+- Long code spans and table cells wrap. Anything wider than the page would make Chrome shrink *every* page to fit.
+
+The PDF is meant to be read on screen and zoomed into where a diagram is dense. Printing it on A4 would shrink the diagram pages by about a third. Check the pages, links and diagram legibility before submitting. Commit the PDF only at the final pass.
 
 ## Notation
 
@@ -72,7 +81,7 @@ In the use-case scenarios (§4), candidate classes are `<ins>Class</ins>` (singl
 | C | 3 scenarios with underlined candidate classes and operations | Done: Book a flight, Cancel a reservation, Remove an outdated flight |
 | D | 4 sequence diagrams (7 drawn) | Done: 1–4 are search, book (with offers), remove an outdated flight and monthly promotions; 5–7 add cancel, login and add flight |
 | E | System, payment and reservation state diagrams | Done; the system diagram includes the monthly promotions check |
-| F | Class diagram with stereotypes, multiplicities and patterns | Done for current code, including archiving (FLY-20), promotions and offer discounts (FLY-21/22) |
+| F | Class diagram with stereotypes, multiplicities and patterns | Done as five views (users and flights, bookings and promotions, controls, data access, boundaries) for current code, including archiving (FLY-20), promotions and offer discounts (FLY-21/22) and Home dashboards (FLY-25) |
 | G | Package diagram with layers and rules | Done |
 | — | Traceability table, NFRs, ADR index | Done for current code |
 | — | PDF export (`FlyRes-Design-Document.pdf`) | Tool chosen (`export_pdf.py`, see below). Export and commit the PDF at the final pass only; it goes stale with every feature |

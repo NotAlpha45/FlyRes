@@ -1,168 +1,88 @@
 @startuml package-diagram
 !include style.iuml
-title FlyRes packages and layers (arrows: allowed dependencies, enforced by ArchitectureTest)
+title FlyRes packages and layers (arrows: the main allowed dependencies, enforced by ArchitectureTest)
 hide members
 hide circle
 skinparam packageStyle rectangle
 skinparam ClassStereotypeFontColor #8A5A00
-
-' Every class is public unless marked <<package-private>>.
+' Each package lists its classes in one box, several to a line, so the diagram stays readable on one page.
+' The class diagrams (§7) show the classes themselves. Every class is public unless marked package-private.
 
 package "Presentation layer (frontend module)" as PL {
   package "com.flyres.ui" as ui {
-    class AppSession
-    class FlyResApp
-    class Launcher
+    class "Launcher, FlyResApp, AppSession" as UiClasses
   }
   package "com.flyres.ui.navigation" as nav {
-    class SceneRouter
-    class ViewContext
-    class ViewId
+    class "SceneRouter, ViewContext, ViewId" as NavClasses
   }
   package "com.flyres.ui.component" as comp {
-    class ConfirmDialog
-    class OffersDialog
-    class ErrorReporter
-    class FlightTable
-    class FormValidator
-    class Formats
-    class PaymentForm
-    class PaymentRecordTable
-    class SeatMapView
-    class Toasts
-    class TripTable
+    class "ConfirmDialog, OffersDialog, OfferCard, ErrorReporter,\nFlightTable, TripTable, PaymentRecordTable, SeatMapView,\nPaymentForm, FormValidator, Formats, Toasts" as CompClasses
   }
   package "com.flyres.ui.view.* <<boundary>>" as views {
-    class LoginViewController
-    class RegisterViewController
-    class FlightSearchViewController
-    class FlightDetailsViewController
-    class PaymentViewController
-    class BookingConfirmationViewController
-    class MyTripsViewController
-    class TripDetailsViewController
-    class ChangeSeatViewController
-    class CustomerListViewController
-    class CustomerProfileViewController
-    class CustomerFormViewController
-    class ScheduleViewController
-    class AccountViewController
-    class AircraftViewController
-    class RoutesViewController
-    class ManageFlightsViewController
-    class PromotionsViewController
-    class OffersViewController
-    class FlightFormViewController
-    class AppShellViewController
+    class "auth: LoginViewController, RegisterViewController\nhome: HomeViewController · account: AccountViewController\nsearch, booking: FlightSearch-, FlightDetails-, Payment-,\n  BookingConfirmationViewController · offers: OffersViewController\ntrips: MyTrips-, TripDetails-, ChangeSeatViewController\ncustomers: CustomerList-, CustomerProfile-, CustomerFormViewController\nschedule: ScheduleViewController\nadmin: ManageFlights-, FlightForm-, Routes-, Aircraft-, PromotionsViewController\nshell: AppShellViewController" as ViewClasses
   }
 }
 
 package "Business logic layer (backend module)" as BL {
   package "com.flyres" as root {
-    class FlyResBackend <<facade>>
+    class "FlyResBackend <<facade>>" as Facade
   }
   package "com.flyres.control <<control>>" as control {
-    class AuthenticationController
-    class FlightSearchController
-    class BookingController
-    class PaymentController
-    class CustomerManagementController
-    class FlightManagementController
-    class PromotionController
-    class RegistrationRequest
-    class NewCustomerRequest
-    class CreatedCustomer
-    class CustomerUpdate
-    class Access <<package-private>>
-    class ConfirmationCodeGenerator <<package-private>>
-    class CustomerFields <<package-private>>
+    class "AuthenticationController, FlightSearchController, BookingController,\nPaymentController, CustomerManagementController,\nFlightManagementController, PromotionController\nrecords: RegistrationRequest, NewCustomerRequest, CreatedCustomer, CustomerUpdate\npackage-private: Access, ConfirmationCodeGenerator, CustomerFields" as ControlClasses
   }
   package "com.flyres.control.strategy" as strategy {
-    interface PaymentMethod
-    class CardPayment
-    interface PromotionSelectionStrategy
-    class RandomPromotionSelector
+    class "PaymentMethod ← CardPayment\nPromotionSelectionStrategy ← RandomPromotionSelector" as StrategyClasses
   }
   package "com.flyres.domain.* <<entity>>" as domain {
-    abstract class User
-    class Customer
-    class FlightAgent
-    class Administrator
-    class UserFactory
-    class Flight
-    class Seat
-    class Reservation
-    class Payment
-    class Promotion
-    class PromotionDelivery
-    class PromotionStatus
-    class PromotionRequest
-    class PromotionOverview
-    class "Airport, Airline, Aircraft, Route,\nFlightSummary, FlightDetails, SearchCriteria,\nScheduleQuery, FlightRequest, FlightUpdate,\nAircraftRequest, AircraftOverview, RouteOverview,\nArchiveImpact, BookingRequest, ReservationSummary,\nPaymentRecord, PassengerEntry, CustomerProfile, …" as DomainRecords
+    class "user: User ← Customer, FlightAgent, Administrator; Role, UserFactory, CustomerProfile\nflight: Flight, Route, Airport, Airline, Aircraft, Seat + records and enums\nbooking: Reservation, Payment + statuses and records\npromotion: Promotion, PromotionDelivery, PromotionStatus + records" as DomainClasses
   }
   package "com.flyres.common.*" as common {
-    class "exception: ValidationException, NotFoundException,\nAccessDeniedException, BookingException,\nDataAccessException" as Exceptions
-    class "security: PasswordHasher, PasswordHash" as Security
-    class "validation: Validators, ValidationErrors" as Validation
+    class "exception: ValidationException, NotFoundException,\nAccessDeniedException, BookingException, DataAccessException\nsecurity: PasswordHasher, PasswordHash\nvalidation: Validators, ValidationErrors" as CommonClasses
   }
 }
 
 package "Data layer (backend module)" as DL {
   package "com.flyres.repository" as repo {
-    interface UserRepository
-    interface FlightRepository
-    interface SeatRepository
-    interface ReservationRepository
-    interface PaymentRepository
-    interface AirportRepository
-    interface AirlineRepository
-    interface AircraftRepository
-    interface RouteRepository
-    interface PromotionRepository
-    class "NewUser, UserCredentials" as RepoRecords
+    class "UserRepository, FlightRepository, SeatRepository,\nReservationRepository, PaymentRepository, AirportRepository,\nAirlineRepository, AircraftRepository, RouteRepository,\nPromotionRepository; records NewUser, UserCredentials" as RepoClasses
   }
   package "com.flyres.data" as data {
-    class DatabaseManager <<singleton>>
-    class TransactionRunner
+    class "DatabaseManager <<singleton>>, TransactionRunner" as DataClasses
   }
   package "com.flyres.data.sqlite" as sqlite {
-    class "SqliteUserRepository, SqliteFlightRepository,\nSqliteSeatRepository, SqliteReservationRepository,\nSqlitePaymentRepository, SqliteAirportRepository,\nSqliteAirlineRepository, SqliteAircraftRepository,\nSqliteRouteRepository" as SqliteRepos
-    class SqlitePromotionRepository
+    class "SqliteUserRepository, SqliteFlightRepository, SqliteSeatRepository,\nSqliteReservationRepository, SqlitePaymentRepository,\nSqliteAirportRepository, SqliteAirlineRepository, SqliteAircraftRepository,\nSqliteRouteRepository, SqlitePromotionRepository" as SqliteClasses
   }
 }
 
 ' ---------- Allowed dependencies (rule numbers from CLAUDE.md / ArchitectureTest) ----------
+' Only the main ones are drawn; the note on common lists the rest, which every layer has.
 views ..> nav
 views ..> comp
-views ..> ui
-nav ..> views
 ui ..> nav
-PL ..> root : rule 1: facade
-PL ..> control : rule 1
-PL ..> domain : rule 1
-PL ..> Exceptions : rule 1 (exceptions only)
+PL ..> BL : rule 1: FlyResBackend, control,\ndomain and common.exception only
 
 root ..> control : constructs
 root ..> sqlite : injects implementations
-root ..> data
+root ..> data : DatabaseManager,\nTransactionRunner
 
 control ..> repo : rule 3: interfaces only
 control ..> data : TransactionRunner
 control ..> strategy
 control ..> domain
-control ..> common
 
 domain ..> common : rule 4
-
-repo ..> domain
 sqlite ..> repo : implements
-sqlite ..> data
-sqlite ..> domain
 
 note bottom of PL
   Rule 1: no imports of repository, data,
   data.sqlite, common.security or common.validation.
   Rule 2: JavaFX and AtlantaFX only here.
+end note
+
+note right of common
+  Not drawn: every backend package may use
+  common and domain, data.sqlite uses data,
+  and ui.navigation loads the view controllers,
+  which may use com.flyres.ui.
 end note
 
 note bottom of sqlite

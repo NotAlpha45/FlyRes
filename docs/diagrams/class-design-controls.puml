@@ -1,0 +1,191 @@
+@startuml class-design-controls
+!include style.iuml
+!pragma layout smetana
+left to right direction
+' Design view: the fields are the constructor-injected collaborators (repository interfaces are detailed in class
+' diagram 4); operations are public, without constructors. Arrows show control-to-control use and the patterns.
+hide empty members
+skinparam ClassStereotypeFontColor #8A5A00
+' Smetana sizes the image from the class boxes, not the package frames, and draws the title inside the
+' top package; a top margin keeps the frame in the image, and the view's name is in the document heading.
+<style>
+document {
+  Margin 120 10 10 10
+}
+</style>
+
+class FlyResBackend <<facade>> {
+  + {static} create() : FlyResBackend
+  + authentication() : AuthenticationController
+  + flightSearch() : FlightSearchController
+  + booking() : BookingController
+  + payments() : PaymentController
+  + customers() : CustomerManagementController
+  + flightManagement() : FlightManagementController
+  + promotions() : PromotionController
+  + close() : void
+}
+
+package "control <<control>>" {
+  class AuthenticationController <<control>> {
+    - users : UserRepository
+    - hasher : PasswordHasher
+    - clock : Clock
+    --
+    + login(email, password) : User
+    + registerCustomer(request : RegistrationRequest) : Customer
+    + changePassword(actor, currentPassword, newPassword, confirmPassword) : void
+  }
+  class FlightSearchController <<control>> {
+    - flights : FlightRepository
+    - seats : SeatRepository
+    - airports : AirportRepository
+    - airlines : AirlineRepository
+    - clock : Clock
+    --
+    + listAirports(actor) : List<Airport>
+    + listAirlines(actor) : List<Airline>
+    + searchFlights(actor, criteria : SearchCriteria) : List<FlightSummary>
+    + getFlightDetails(actor, flightId) : FlightDetails
+    + getSchedule(actor, query : ScheduleQuery) : List<FlightSummary>
+  }
+  class BookingController <<control>> {
+    - reservations : ReservationRepository
+    - seats : SeatRepository
+    - flights : FlightRepository
+    - users : UserRepository
+    - transactions : TransactionRunner
+    - clock : Clock
+    --
+    + book(actor, request : BookingRequest) : BookingConfirmation
+    + listMyReservations(actor) : MyTrips
+    + listReservationsForCustomer(actor, customerId) : List<ReservationSummary>
+    + getReservation(actor, reservationId) : ReservationDetails
+    + cancelReservation(actor, reservationId) : ReservationDetails
+    + changeSeat(actor, reservationId, newSeatId) : ReservationDetails
+    + listPassengers(actor, flightId) : List<PassengerEntry>
+  }
+  class PaymentController <<control>> {
+    - payments : PaymentRepository
+    - clock : Clock
+    --
+    + processPayment(actor, details : PaymentDetails, amountCents) : Payment
+    + processPayment(actor, method : PaymentMethod, amountCents) : Payment
+    + recordPayment(reservationId, payment) : Payment
+    + paymentFor(reservationId) : Optional<Payment>
+    + refund(reservationId) : Payment
+  }
+  class CustomerManagementController <<control>> {
+    - users : UserRepository
+    - reservations : ReservationRepository
+    - payments : PaymentRepository
+    - hasher : PasswordHasher
+    - clock : Clock
+    - random : Random
+    --
+    + searchCustomers(actor, query) : List<Customer>
+    + getCustomerProfile(actor, customerId) : CustomerProfile
+    + createCustomer(actor, request : NewCustomerRequest) : CreatedCustomer
+    + updateCustomer(actor, customerId, update : CustomerUpdate) : Customer
+    + updateOwnProfile(actor, update : CustomerUpdate) : Customer
+  }
+  class FlightManagementController <<control>> {
+    - aircraft : AircraftRepository
+    - airlines : AirlineRepository
+    - routes : RouteRepository
+    - airports : AirportRepository
+    - flights : FlightRepository
+    - seats : SeatRepository
+    - reservations : ReservationRepository
+    - transactions : TransactionRunner
+    - clock : Clock
+    --
+    + listAircraft(actor) : List<AircraftOverview>
+    + addAircraft(actor, request : AircraftRequest) : Aircraft
+    + updateAircraft(actor, aircraftId, request : AircraftRequest) : Aircraft
+    + listRoutes(actor) : List<RouteOverview>
+    + addRoute(actor, originCode, destinationCode, includeReturn) : List<Route>
+    + listFlights(actor, from, to, filter : FlightStatusFilter) : List<FlightSummary>
+    + createFlight(actor, request : FlightRequest) : Flight
+    + updateFlight(actor, flightId, update : FlightUpdate) : Flight
+    + previewArchive(actor, flightId) : ArchiveImpact
+    + archiveFlight(actor, flightId) : ArchiveImpact
+    + listAirlines(actor), listAirports(actor)
+  }
+  class PromotionController <<control>> {
+    - promotions : PromotionRepository
+    - airports : AirportRepository
+    - transactions : TransactionRunner
+    - clock : Clock
+    --
+    + listPromotions(actor, month) : List<PromotionOverview>
+    + createPromotion(actor, request : PromotionRequest) : Promotion
+    + updatePromotion(actor, id, request : PromotionRequest) : Promotion
+    + archivePromotion(actor, id) : void
+    + getPromotionsForLogin(actor) : List<Promotion>
+    + listMyPromotions(actor) : List<Promotion>
+    + listApplicablePromotions(actor, customerId, flight) : List<Promotion>
+    + discountedFare(customerId, flight, promotionId) : long
+  }
+  class Access <<utility>> {
+    ~ {static} require(actor, action, allowed : Role...) : void
+  }
+  class ConfirmationCodeGenerator {
+    ~ next(reservations : ReservationRepository) : String
+  }
+  class CustomerFields <<utility>> {
+    ~ {static} check(firstName, lastName, email, phone) : ValidationErrors
+  }
+}
+
+package "control.strategy" {
+  interface PaymentMethod <<strategy>> {
+    + validate(clock : Clock) : ValidationErrors
+    + authorize(amountCents : long) : boolean
+    + last4() : String
+    + holderName() : String
+  }
+  class CardPayment <<concrete strategy>> {
+    - details : PaymentDetails
+    ~ {static} passesLuhn(number : String) : boolean
+  }
+  interface PromotionSelectionStrategy <<strategy>> {
+    + select(candidates : List<Promotion>, max) : List<Promotion>
+  }
+  class RandomPromotionSelector <<concrete strategy>> {
+    - random : Random
+  }
+}
+
+' ---------- Facade ----------
+FlyResBackend *-- "1" AuthenticationController
+FlyResBackend *-- "1" FlightSearchController
+FlyResBackend *-- "1" BookingController
+FlyResBackend *-- "1" PaymentController
+FlyResBackend *-- "1" CustomerManagementController
+FlyResBackend *-- "1" FlightManagementController
+FlyResBackend *-- "1" PromotionController
+
+' ---------- Controls that use other controls ----------
+BookingController --> "1" PaymentController : payments
+BookingController --> "1" PromotionController : promotions\n(discountedFare)
+FlightManagementController --> "1" PaymentController : payments\n(refund on archive)
+BookingController *-- "1" ConfirmationCodeGenerator : codes
+
+' ---------- Strategies ----------
+PaymentController ..> PaymentMethod : uses
+PaymentMethod <|.. CardPayment
+PromotionController --> "1" PromotionSelectionStrategy : selector
+PromotionSelectionStrategy <|.. RandomPromotionSelector
+
+' ---------- Shared helpers ----------
+AuthenticationController ..> CustomerFields
+CustomerManagementController ..> CustomerFields
+
+note bottom of PaymentMethod
+  Strategy: PaymentController works with any
+  PaymentMethod; CardPayment is the only one
+  (Luhn, future expiry, 3-digit CVV; numbers
+  ending in 0002 decline).
+end note
+@enduml
