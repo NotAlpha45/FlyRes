@@ -11,7 +11,7 @@ The course submission needs a runnable desktop application, a ZIP containing all
 ## Decision
 
 - Use the existing Gradle Shadow plugin to create `frontend/build/libs/FlyRes.jar`, and include the Gradle project version in the JAR manifest and window title.
-- Add `packageSubmission` as a single Gradle task that takes the outputs of `:frontend:shadowJar` and `packageSource`, so Gradle builds both first. The resulting archive contains `FlyRes.jar`, `FlyRes-source.zip` and the README, plus the design PDF once it has been exported at the final pass.
+- Add `packageSubmission` as a single Gradle task that takes the outputs of `:frontend:shadowJar` and `packageSource`, so Gradle builds both first. The resulting archive contains only `FlyRes.jar` and `FlyRes-source.zip`, the two files spec §7.2 asks for. The design PDF is submitted on its own for the design phase (§7.1). (Amended for FLY-32: the archive first also held the README and the PDF.)
 - Build a separate JAR on each target operating system. The JavaFX Gradle plugin resolves the native JavaFX artifacts for the build host; the README identifies the JAR as platform-specific and documents how to build it on Windows or macOS.
 - Keep the SQLite database under the user's home directory and load schema/seed SQL from the application classpath. This makes first launch independent of where the JAR is started.
 

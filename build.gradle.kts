@@ -97,10 +97,8 @@ tasks.register<Zip>("packageSubmission") {
     description = "Builds the runnable FlyRes JAR and source archive, then packages both for submission."
     archiveFileName = "FlyRes-submission.zip"
     destinationDirectory = layout.buildDirectory.dir("distributions")
+    // Spec §7.2 asks for exactly these two files. The design PDF is submitted separately (§7.1).
     // Task outputs, so Gradle builds the JAR and the source ZIP first.
     from(project(":frontend").tasks.named("shadowJar"))
     from(tasks.named("packageSource"))
-    from("README.md")
-    // Included once it has been exported at the final pass (docs/design/README.md).
-    from("docs/design") { include("FlyRes-Design-Document.pdf") }
 }

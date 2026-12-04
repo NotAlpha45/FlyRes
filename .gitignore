@@ -23,3 +23,6 @@ Thumbs.db
 
 # Local databases
 *.db
+
+# Local submission bundle (built from ./gradlew packageSubmission)
+submission/

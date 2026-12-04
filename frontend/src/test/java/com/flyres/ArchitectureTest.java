@@ -9,7 +9,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * Enforces the layering rules from CLAUDE.md. Lives in the frontend module because only
+ * Enforces the layering rules from the design document (§8). Lives in the frontend module because only
  * its test classpath sees both modules. A failure here means the code is wrong, not the test.
  */
 @AnalyzeClasses(packages = "com.flyres", importOptions = ImportOption.DoNotIncludeTests.class)
