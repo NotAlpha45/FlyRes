@@ -89,7 +89,7 @@ For a guided walkthrough of each role, see [docs/demo-script.md](docs/demo-scrip
 | `./gradlew :backend:test --tests "com.flyres.data.DatabaseManagerTest"` | Runs one test class. |
 | `./gradlew :frontend:shadowJar` | Builds a runnable fat JAR at `frontend/build/libs/FlyRes.jar`. Run it with `java -jar` on JDK 21. |
 | `./gradlew packageSource` | Zips every `.java` file into `build/distributions/FlyRes-source.zip` (a submission requirement). |
-| `./gradlew packageSubmission` | Builds `build/distributions/FlyRes-submission.zip` with the platform-specific JAR, all Java sources, this README and, once exported, the design PDF. |
+| `./gradlew packageSubmission` | Builds `build/distributions/FlyRes-submission.zip` with the platform-specific JAR (`FlyRes.jar`) and a ZIP of all Java sources (`FlyRes-source.zip`), as spec §7.2 asks. Submit the design PDF (`docs/design/FlyRes-Design-Document.pdf`) separately. |
 | `./gradlew clean` | Deletes all build output. |
 
 ### Resetting the database
