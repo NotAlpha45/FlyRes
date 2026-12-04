@@ -168,7 +168,7 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 - **Book a flight** `<<include>>` **Select a seat** and **Make a payment**; **Make a payment** `<<include>>` **Record payment**.
 - **Apply monthly offer** `<<extend>>` **Book a flight** when the customer selects a delivered offer eligible for the route.
 - **Cancel a reservation** `<<include>>` **Refund payment**. A refund `<<extend>>` **Remove outdated flight** only when the flight is upcoming and has confirmed reservations.
-- **Manage booking for a customer** (agent) `<<include>>` **Book a flight**, **Cancel a reservation** and **Modify a reservation**. The agent runs the customer's use cases on their behalf, under the same business rules.
+- The **Flight agent** is associated directly with **Book a flight**, **View booking history**, **Cancel a reservation** and **Modify a reservation**. The agent runs these use cases on a customer's behalf, under the same business rules, as the note on the diagram says.
 - **View flight details** `<<extend>>` **Search flights**; **View passenger list** `<<extend>>` **View flight schedules**.
 - **Receive monthly promotions** `<<extend>>` **Log in**, on a customer's first login of the month. It shows up to 3 of the month's scheduled promotions, chosen once per month and never shown to staff.
 
@@ -182,13 +182,13 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Search flights | Customer, Agent | `FlightSearchController.searchFlights` | Done (FLY-05) |
 | View flight details and seat map | Customer, Agent | `FlightSearchController.getFlightDetails` | Done (FLY-06) |
 | Book a flight (Select a seat, Make a payment, Record payment) | Customer, Agent | `BookingController.book` → `PaymentController.processPayment`, `recordPayment` | Done (FLY-07, FLY-08) |
-| View booking history | Customer | `BookingController.listMyReservations`, `getReservation` | Done (FLY-09) |
+| View booking history | Customer, Agent | `BookingController.listMyReservations`, `getReservation` | Done (FLY-09) |
 | Cancel a reservation (Refund payment) | Customer, Agent | `BookingController.cancelReservation` → `PaymentController.refund` | Done (FLY-10) |
 | Modify a reservation (change seat) | Customer, Agent | `BookingController.changeSeat` | Done (FLY-11) |
 | View customer details and payment records | Agent | `CustomerManagementController.searchCustomers`, `getCustomerProfile` | Done (FLY-12) |
 | Create customer profile | Agent | `CustomerManagementController.createCustomer` | Done (FLY-13) |
 | Edit customer details | Agent | `CustomerManagementController.updateCustomer` | Done (FLY-14) |
-| Manage booking for a customer | Agent | `BookingController.book`, `cancelReservation`, `changeSeat`, `listReservationsForCustomer` | Done (FLY-15) |
+| Book, view, cancel and modify trips for a customer | Agent | `BookingController.book`, `cancelReservation`, `changeSeat`, `listReservationsForCustomer` | Done (FLY-15) |
 | View flight schedules, View passenger list | Agent, Admin | `FlightSearchController.getSchedule`; `BookingController.listPassengers` | Done (FLY-16) |
 | Manage aircraft | Admin | `FlightManagementController.listAircraft`, `addAircraft`, `updateAircraft` | Done (FLY-17) |
 | Manage routes | Admin | `FlightManagementController.listRoutes`, `addRoute` | Done (FLY-18) |
@@ -497,7 +497,7 @@ Each row follows one use case from the screen to the data.
 | View customer details | `CustomerListViewController`, `CustomerProfileViewController` | `CustomerManagementController.searchCustomers`, `getCustomerProfile` | `Customer`, `CustomerProfile`, `PaymentRecord` | — | [0011](../adr/0011-agent-customer-profiles.md) |
 | Create customer profile | `CustomerFormViewController` | `CustomerManagementController.createCustomer` | `Customer` (`CreatedCustomer`, `NewCustomerRequest`) | — | [0012](../adr/0012-agent-create-customer.md) |
 | Edit customer details | `CustomerFormViewController` | `CustomerManagementController.updateCustomer` | `Customer` (`CustomerUpdate`) | — | [0013](../adr/0013-agent-edit-customer.md) |
-| Manage booking for a customer | `CustomerProfileViewController`, `PaymentViewController` | `BookingController.book`, `cancelReservation`, `changeSeat`, `listReservationsForCustomer` | `Reservation`, `Payment`, `Customer` | System state (agent sub-state) | [0014](../adr/0014-agent-acts-for-customer.md) |
+| Book, view, cancel and modify trips for a customer | `CustomerProfileViewController`, `PaymentViewController` | `BookingController.book`, `cancelReservation`, `changeSeat`, `listReservationsForCustomer` | `Reservation`, `Payment`, `Customer` | System state (agent sub-state) | [0014](../adr/0014-agent-acts-for-customer.md) |
 | View schedules and passenger list | `ScheduleViewController` | `FlightSearchController.getSchedule`; `BookingController.listPassengers` | `FlightSummary`, `ScheduleQuery`, `PassengerEntry` | — | [0015](../adr/0015-flight-schedule.md) |
 | Manage aircraft | `AircraftViewController` | `FlightManagementController.listAircraft`, `listAirlines`, `addAircraft`, `updateAircraft` | `Aircraft`, `Airline` (`AircraftRequest`, `AircraftOverview`) | — | [0016](../adr/0016-admin-manage-aircraft.md) |
 | Manage routes | `RoutesViewController` | `FlightManagementController.listRoutes`, `listAirports`, `addRoute` | `Route`, `Airport` (`RouteOverview`) | — | [0017](../adr/0017-admin-manage-routes.md) |

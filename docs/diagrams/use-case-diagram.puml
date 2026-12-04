@@ -21,7 +21,7 @@ User <|-- Agent
 User <|-- Admin
 
 rectangle "FlyRes" {
-  rectangle "Flights and booking (§3.2, §3.4)" {
+  rectangle "Flights and booking (§3.1, §3.2, §3.5)" {
     usecase "Search flights\n(origin, destination,\ndate, airline)" as UC_Search
     usecase "View flight details\nand seat map" as UC_Details
     usecase "Book a flight" as UC_Book
@@ -35,7 +35,7 @@ rectangle "FlyRes" {
     usecase "Modify a reservation\n(change seat)" as UC_Modify
   }
 
-  rectangle "Account (§3.1, §3.7)" {
+  rectangle "Account (§3.7)" {
     usecase "Log in" as UC_Login
     usecase "Log out" as UC_Logout
     usecase "Register an account" as UC_Register
@@ -44,7 +44,6 @@ rectangle "FlyRes" {
   }
 
   rectangle "Customer service (§3.3)" {
-    usecase "Manage booking\nfor a customer" as UC_ForCustomer
     usecase "Create customer profile" as UC_CreateCustomer
     usecase "View customer details\nand payment records" as UC_ViewCustomer
     usecase "Edit customer details" as UC_EditCustomer
@@ -52,7 +51,7 @@ rectangle "FlyRes" {
     usecase "View passenger list" as UC_Passengers
   }
 
-  rectangle "Administration (§3.5, §3.6)" {
+  rectangle "Administration (§3.4, §3.7)" {
     usecase "Add flight" as UC_AddFlight
     usecase "Update flight details" as UC_UpdateFlight
     usecase "Remove outdated flight" as UC_RemoveFlight
@@ -77,7 +76,10 @@ Customer --> UC_Modify
 
 Agent --> UC_Search
 Agent --> UC_Details
-Agent --> UC_ForCustomer
+Agent --> UC_Book
+Agent --> UC_History
+Agent --> UC_Cancel
+Agent --> UC_Modify
 Agent --> UC_ApplyOffer
 Agent --> UC_CreateCustomer
 Agent --> UC_ViewCustomer
@@ -99,10 +101,10 @@ UC_ApplyOffer ..> UC_Book : <<extend>>\n[eligible delivered offer selected]
 UC_Cancel ..> UC_Refund : <<include>>
 UC_Refund ..> UC_RemoveFlight : <<extend>>\n[upcoming flight has confirmed reservations]
 UC_Details ..> UC_Search : <<extend>>
-UC_ForCustomer ..> UC_Book : <<include>>
-UC_ForCustomer ..> UC_Cancel : <<include>>
-UC_ForCustomer ..> UC_Modify : <<include>>
 UC_Passengers ..> UC_Schedule : <<extend>>
 UC_ReceivePromo ..> UC_Login : <<extend>>\n[customer's first\nlogin of the month]
+
+note "Agent: books, cancels, changes seats and views trips\non behalf of a customer, under the same business rules." as N_Agent
+N_Agent .. Agent
 
 @enduml
