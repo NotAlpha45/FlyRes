@@ -177,12 +177,12 @@ Error branches:
 
 ![Use-case diagram](../diagrams/out/use-case-diagram.svg)
 
-The diagram covers every requirement in spec §3.1–3.7. `User` generalises the three roles for Log in, Log out and Manage my account. Monthly promotion delivery is triggered by a customer's first login in a month; the injected `Clock` supplies the month but is not a separate external actor. The relationships are:
+The diagram covers every requirement in spec §3.1–3.7. `User` generalises the three roles for Log in, Log out and Manage my account. The abstract actor **Customer or agent** (the same name as the activity diagrams' swimlane) generalises Customer and Flight agent for the booking use cases. Monthly promotion delivery is triggered by a customer's first login in a month; the injected `Clock` supplies the month but is not a separate external actor. The relationships are:
 
 - **Book a flight** `<<include>>` **Select a seat** and **Make a payment**; **Make a payment** `<<include>>` **Record payment**.
 - **Apply monthly offer** `<<extend>>` **Book a flight** when the customer selects a delivered offer eligible for the route.
 - **Cancel a reservation** `<<include>>` **Refund payment**. A refund `<<extend>>` **Remove outdated flight** only when the flight is upcoming and has confirmed reservations.
-- The **Flight agent** is associated directly with **Book a flight**, **View booking history**, **Cancel a reservation** and **Modify a reservation**. The agent runs these use cases on a customer's behalf, under the same business rules, as the note on the diagram says.
+- **Customer or agent** is associated with **Search flights**, **View flight details**, **Book a flight**, **Apply monthly offer**, **View booking history**, **Cancel a reservation** and **Modify a reservation**. A customer runs them for themself; an agent runs them on a customer's behalf, under the same business rules, as the note on the diagram says.
 - **View flight details** `<<extend>>` **Search flights**; **View passenger list** `<<extend>>` **View flight schedules**.
 - **Receive monthly promotions** `<<extend>>` **Log in**, on a customer's first login of the month. It shows up to 3 of the month's scheduled promotions, chosen once per month and never shown to staff.
 
@@ -196,7 +196,7 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 | Search flights | Customer, Agent | `FlightSearchController.searchFlights` | Done (FLY-05) |
 | View flight details and seat map | Customer, Agent | `FlightSearchController.getFlightDetails` | Done (FLY-06) |
 | Book a flight (Select a seat, Make a payment, Record payment) | Customer, Agent | `BookingController.book` → `PaymentController.processPayment`, `recordPayment` | Done (FLY-07, FLY-08) |
-| View booking history | Customer, Agent | `BookingController.listMyReservations`, `getReservation` | Done (FLY-09) |
+| View booking history | Customer, Agent | `BookingController.listMyReservations` (customer), `listReservationsForCustomer` (agent), `getReservation` | Done (FLY-09) |
 | Cancel a reservation (Refund payment) | Customer, Agent | `BookingController.cancelReservation` → `PaymentController.refund` | Done (FLY-10) |
 | Modify a reservation (change seat) | Customer, Agent | `BookingController.changeSeat` | Done (FLY-11) |
 | View customer details and payment records | Agent | `CustomerManagementController.searchCustomers`, `getCustomerProfile` | Done (FLY-12) |
