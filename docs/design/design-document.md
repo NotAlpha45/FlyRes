@@ -85,9 +85,10 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
    - After picking a free seat, the user pays by card.
    - Booking is **one database transaction**:
      - check the flight is still available;
-     - check the seat is still free;
+     - check the seat belongs to this flight and is still free;
      - check the traveller has no seat on this flight yet;
-     - check the price hasn't changed;
+     - if an offer was selected, check it is still available for this flight;
+     - check the fare hasn't changed;
      - take the payment;
      - save a confirmed reservation with a unique 6-character confirmation code and the amount paid.
    - If anything fails, nothing is saved.
@@ -486,6 +487,7 @@ Each row follows one use case from the screen to the data.
 | Use case | Boundary (`ui.view.*`) | Control method | Entities | Diagrams | ADR |
 | --- | --- | --- | --- | --- | --- |
 | Log in | `LoginViewController` | `AuthenticationController.login` | `User` (`Customer`, `FlightAgent`, `Administrator`), `UserFactory` | Activity 1, Sequence 6, System state | [0002](../adr/0002-authentication.md) |
+| Log out | `SceneRouter` (sidebar) | `SceneRouter.logout` (UI only) | — | System state | [0002](../adr/0002-authentication.md) |
 | Register | `RegisterViewController` | `AuthenticationController.registerCustomer` | `Customer` | Activity 1 | [0002](../adr/0002-authentication.md) |
 | Search flights | `FlightSearchViewController` | `FlightSearchController.searchFlights` | `Flight`, `Route`, `Airport`, `Airline`, `FlightSummary`, `SearchCriteria` | Activity 2, Sequence 1 | [0004](../adr/0004-flight-search.md) |
 | View flight details | `FlightDetailsViewController` | `FlightSearchController.getFlightDetails` | `Flight`, `Seat`, `SeatAvailability`, `FlightDetails` | Activity 2 | [0005](../adr/0005-flight-details-and-seat-map.md) |
@@ -502,12 +504,12 @@ Each row follows one use case from the screen to the data.
 | Manage aircraft | `AircraftViewController` | `FlightManagementController.listAircraft`, `listAirlines`, `addAircraft`, `updateAircraft` | `Aircraft`, `Airline` (`AircraftRequest`, `AircraftOverview`) | — | [0016](../adr/0016-admin-manage-aircraft.md) |
 | Manage routes | `RoutesViewController` | `FlightManagementController.listRoutes`, `listAirports`, `addRoute` | `Route`, `Airport` (`RouteOverview`) | — | [0017](../adr/0017-admin-manage-routes.md) |
 | Add flight, Update flight details | `ManageFlightsViewController`, `FlightFormViewController` | `FlightManagementController.listFlights`, `createFlight`, `updateFlight` | `Flight`, `Seat`, `Route`, `Aircraft` (`FlightRequest`, `FlightUpdate`, `FlightSummary`) | Sequence 7 | [0018](../adr/0018-admin-manage-flights.md) |
-| See my Home dashboard | `HomeViewController` | Customer: `BookingController.listMyReservations`, `PromotionController.listMyPromotions`; Agent: `FlightSearchController.getSchedule`; Admin: `FlightManagementController.listFlights`, `PromotionController.listPromotions` | `Reservation`, `Promotion`, `FlightSummary` | Activity 1, System state | [0026](../adr/0026-role-based-home-dashboards.md) |
 | Manage my account | `AccountViewController` | `AuthenticationController.changePassword`; `CustomerManagementController.updateOwnProfile` | `User`, `Customer` | System state | [0019](../adr/0019-my-account.md) |
 | Remove outdated flight | `ManageFlightsViewController` | `FlightManagementController.previewArchive`, `archiveFlight` | `Flight`, `ArchiveImpact`, `Reservation`, `Payment` | Scenario 3, Sequence 3 | [0021](../adr/0021-remove-flights-with-archive-refunds.md) |
 | Manage promotions | `PromotionsViewController` | `PromotionController.listPromotions`, `createPromotion`, `updatePromotion`, `archivePromotion` | `Promotion`, `PromotionRequest`, `PromotionOverview` | — | [0022](../adr/0022-admin-manage-promotions.md) |
 | Receive monthly promotions | `SceneRouter`, `OffersViewController` | `PromotionController.getPromotionsForLogin`, `listMyPromotions` | `Promotion`, `PromotionDelivery` | Sequence 4, System state | [0023](../adr/0023-monthly-promotions-on-customer-login.md) |
 | Apply a monthly offer | `PaymentViewController`, `OffersViewController` | `PromotionController.listApplicablePromotions`; `BookingController.book` → `PromotionController.discountedFare` | `Promotion`, `BookingRequest`, `Reservation`, `Payment` | Activity 3, Sequences 2 and 4 | [0024](../adr/0024-promotion-discounts-at-payment.md) |
+| See my Home dashboard | `HomeViewController` | Customer: `BookingController.listMyReservations`, `PromotionController.listMyPromotions`; Agent: `FlightSearchController.getSchedule`; Admin: `FlightManagementController.listFlights`, `PromotionController.listPromotions` | `Reservation`, `Promotion`, `FlightSummary` | Activity 1, System state | [0026](../adr/0026-role-based-home-dashboards.md) |
 
 ---
 
