@@ -10,7 +10,6 @@ ENSF 614 term project, University of Calgary, Fall 2026.
 | **Stack** | Java 21, JavaFX 21 with the AtlantaFX Primer Light theme, SQLite (embedded) |
 | **Source of every diagram** | `docs/diagrams/*.puml` (PlantUML), rendered with `./gradlew renderDiagrams` |
 | **Design decisions** | `docs/adr/`: one Architecture Decision Record per feature (see [§11](#11-design-rationale-architecture-decision-records)) |
-| **Status** | Kept in step with the code on branch `docs/FLY-23-design-document`; see `docs/design/README.md` |
 
 ## Contents
 
@@ -110,8 +109,17 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
    - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
    - **Remove outdated flights:** archive any non-archived flight. Upcoming confirmed reservations are cancelled and refunded in the same transaction; departed trips and payments remain unchanged.
 9. **My account.** Any user changes their own password (current password required; a new hash and salt are stored). Customers also edit their own contact details, with the same rules as an agent's edit.
-10. **Home dashboards** (FLY-25). After login each role lands on its own Home: a customer sees their next trip, the number of upcoming trips and this month's offers; an agent sees today's remaining departures with their load and a customer search; an administrator sees today's and the next 30 days' scheduled flights, this and next month's promotions, and shortcuts to New flight and New promotion. Home only reads through existing control methods and is rebuilt each time it opens.
-11. **Promotions.** Administrators create promotions, schedule each for a month, edit them before any customer has seen them, and archive them (FLY-21). A promotion is news only or carries a percentage discount, optionally limited to one route. On a customer's first login of the month, FlyRes delivers up to three of that month's promotions (FLY-22). At payment, the customer (or an agent booking for them) can apply a delivered discount that covers the flight's route; the backend recomputes the fare before charging it (ADR-0024).
+10. **Home dashboards.** After login each role lands on its own Home:
+    - a customer sees their next trip, the number of upcoming trips and this month's offers;
+    - an agent sees today's remaining departures with their load, and a customer search;
+    - an administrator sees today's and the next 30 days' scheduled flights, this and next month's promotions, and shortcuts to New flight and New promotion.
+
+    Home only reads through existing control methods and is rebuilt each time it opens.
+11. **Promotions.**
+    - Administrators create promotions, schedule each for a month, edit them before any customer has seen them, and archive them.
+    - A promotion is news only, or carries a percentage discount, optionally limited to one route.
+    - On a customer's first login of the month, FlyRes delivers up to three of that month's promotions.
+    - At payment, the customer (or an agent booking for them) can apply a delivered discount that covers the flight's route. The backend recomputes the fare before charging it (ADR-0024).
 
 The four activity diagrams below cover processes 1–4 with their error branches.
 
@@ -220,12 +228,12 @@ Every underlined name matches a class or method in the code under the same name.
 
 **Main flow**
 
-1. The customer opens Search flights. The <ins>FlightSearchViewController</ins> builds a <ins>SearchCriteria</ins> and calls the <ins>FlightSearchController</ins>, which <ins><ins>searchFlights()</ins></ins>. It returns a list of <ins>FlightSummary</ins> entries.
+1. The customer opens Search flights. The <ins>FlightSearchViewController</ins> builds a <ins>SearchCriteria</ins> and calls <ins><ins>searchFlights()</ins></ins> on the <ins>FlightSearchController</ins>. It returns a list of <ins>FlightSummary</ins> entries.
 2. The customer selects a flight. The <ins>FlightDetailsViewController</ins> calls <ins><ins>getFlightDetails()</ins></ins>, which returns <ins>FlightDetails</ins>: the flight with each <ins>Seat</ins> and its <ins>SeatAvailability</ins>.
 3. The customer picks a free seat and continues to payment.
-4. The payment screen lists the customer's delivered offers eligible for the flight. The customer may select one and reviews the discounted total. The <ins>PaymentViewController</ins> builds a <ins>BookingRequest</ins> with <ins>PaymentDetails</ins> and the optional promotion id, then calls the <ins>BookingController</ins>, which <ins><ins>book()</ins></ins>s.
+4. The payment screen lists the customer's delivered offers eligible for the flight. The customer may select one and reviews the discounted total. The <ins>PaymentViewController</ins> builds a <ins>BookingRequest</ins> with <ins>PaymentDetails</ins> and the optional promotion id, then calls <ins><ins>book()</ins></ins> on the <ins>BookingController</ins>.
 5. Inside one transaction (<ins>TransactionRunner</ins> <ins><ins>inTransaction()</ins></ins>), the BookingController checks the flight, seat and customer's other bookings. It uses the <ins>FlightRepository</ins>, <ins>SeatRepository</ins> and <ins>ReservationRepository</ins> (<ins><ins>hasConfirmedOnFlight()</ins></ins>). If an offer was selected, it asks the <ins>PromotionController</ins> for the <ins><ins>discountedFare()</ins></ins>, which checks that the <ins>Promotion</ins> was delivered to this customer this month and covers the route. The fare the screen showed must equal the fare computed here.
-6. The <ins>PaymentController</ins> <ins><ins>processPayment()</ins></ins>s with a <ins>CardPayment</ins>:
+6. The <ins>PaymentController</ins> runs <ins><ins>processPayment()</ins></ins> with a <ins>CardPayment</ins>:
    - the card is checked with <ins><ins>validate()</ins></ins>;
    - a <ins>Payment</ins> is created with <ins><ins>initiate()</ins></ins>;
    - the issuer is asked to <ins><ins>authorize()</ins></ins>;
@@ -258,11 +266,11 @@ Every underlined name matches a class or method in the code under the same name.
 1. The customer opens My trips (<ins>MyTripsViewController</ins>), which lists their trips through <ins><ins>listMyReservations()</ins></ins>. Each trip is a <ins>ReservationSummary</ins>, grouped in <ins>MyTrips</ins>.
 2. The customer opens an upcoming trip. The <ins>TripDetailsViewController</ins> calls <ins><ins>getReservation()</ins></ins>, which returns the <ins>ReservationDetails</ins>.
 3. The customer chooses Cancel trip. A <ins>ConfirmDialog</ins> states the exact refund and the card it goes to, and the customer confirms.
-4. The <ins>BookingController</ins> <ins><ins>cancelReservation()</ins></ins>s inside one transaction:
+4. The <ins>BookingController</ins> runs <ins><ins>cancelReservation()</ins></ins> inside one transaction:
    - it loads the reservation with <ins><ins>findById()</ins></ins>;
    - it checks the effective status with <ins><ins>statusAt()</ins></ins>;
    - it moves the <ins>Reservation</ins> to cancelled with <ins><ins>cancel()</ins></ins>, and the <ins>ReservationRepository</ins> records it with <ins><ins>markCancelled()</ins></ins>.
-5. The <ins>PaymentController</ins> <ins><ins>refund()</ins></ins>s:
+5. The <ins>PaymentController</ins> runs <ins><ins>refund()</ins></ins>:
    - the <ins>Payment</ins> moves from COMPLETED to REFUNDED with <ins><ins>refund()</ins></ins>;
    - the <ins>PaymentRepository</ins> records it with <ins><ins>markRefunded()</ins></ins>.
    The transaction commits.
@@ -291,7 +299,7 @@ Every underlined name matches a class or method in the code under the same name.
 2. The view calls <ins><ins>previewArchive()</ins></ins> on <ins>FlightManagementController</ins>. It checks the role and state, then returns an <ins>ArchiveImpact</ins> with the confirmed reservation count and refund total. Departed flights report zero cancellations and refunds.
 3. A <ins>ConfirmDialog</ins> explains the impact. The administrator confirms.
 4. The view calls <ins><ins>archiveFlight()</ins></ins>. In one <ins>TransactionRunner</ins> transaction, the control captures the departure state, gathers confirmed reservations for an upcoming flight, and archives the flight through <ins>FlightRepository</ins>.
-5. For each upcoming confirmed reservation, the <ins>Reservation</ins> is set to <ins><ins>cancel()</ins></ins> and the <ins>ReservationRepository</ins> <ins><ins>markCancelled()</ins></ins>. The <ins>PaymentController</ins> <ins><ins>refund()</ins></ins>s the <ins>Payment</ins> (COMPLETED → REFUNDED), the same path as a customer's cancellation. The refund is the reservation's amount paid.
+5. For each upcoming confirmed reservation, the <ins>Reservation</ins> is set to <ins><ins>cancel()</ins></ins> and the <ins>ReservationRepository</ins> records it with <ins><ins>markCancelled()</ins></ins>. The <ins>PaymentController</ins> runs <ins><ins>refund()</ins></ins> on the <ins>Payment</ins> (COMPLETED → REFUNDED), the same path as a customer's cancellation. The refund is the reservation's amount paid.
 6. The transaction commits and the view reloads the flight list with a success message and the number of refunds.
 
 **Alternative flows**
@@ -375,10 +383,10 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 - **Logged out:** login and registration.
 - **Authenticating.**
 - **Logged in:** one sub-state per role.
-  - A customer session starts with the monthly promotions check (FLY-22).
+  - A customer session starts with the monthly promotions check.
   - An agent session can enter and leave the "booking for a customer" mode.
   - An admin session manages flights, routes, aircraft and promotions.
-  - Every role starts on its own Home dashboard (FLY-25) and can open My account.
+  - Every role starts on its own Home dashboard and can open My account.
 - **Exit.**
 
 ### 6.2 Payment
@@ -413,7 +421,7 @@ Illegal calls throw `IllegalStateException`, and `ReservationTest` covers them.
 
 ## 7. Class diagrams and design patterns
 
-The class diagram is shown as five views, one per part of the design, so each stays readable on its page. Each view has attributes and operations, but not constructors, getters, exceptions, JavaFX types or collections as classes. Where a view refers to a class detailed in another, it names it in a small "from diagram N" box (diagram 2) or as a field type (diagram 3).
+The class diagram is shown as five views, one per part of the design, so each stays readable on its page. Each view has attributes and operations, but not constructors, getters, exceptions, JavaFX types or collections as classes. When a view uses a class that another view details, it shows only the class name: diagram 2 draws it as a small box labelled "from diagram N", and diagram 3 uses it as a field type.
 
 The complete, feature-maintained map of every class, including UI components and constructors, is `docs/diagrams/class-diagram.puml`.
 
@@ -518,7 +526,7 @@ Each row follows one use case from the screen to the data.
 | Quality | How the design meets it |
 | --- | --- |
 | **Usability** | One window. Each role lands on a Home dashboard with its most useful information and next actions, and the sidebar shows only the screens for that role. Validation errors appear under the field they concern. Success is shown with a short toast. Every destructive action (cancel, archive) asks for confirmation and says exactly what will happen, e.g. "$329.00 will be refunded in full to the card ending 4242." Empty lists show an explanation instead of a blank table. One calm theme (AtlantaFX Primer Light) with an 8 px spacing scale. |
-| **Portability** | Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation. A runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`, and `./gradlew packageSubmission` bundles it with the source ZIP; the target machine needs JDK 21. The JAR carries the JavaFX libraries of the OS it was built on, so it is built once per platform (ADR-0025). The database lives under the user's home folder, so the JAR runs from any directory. |
+| **Portability** | Java 21 and JavaFX 21. The embedded SQLite database is created on first launch in the user's home folder, with no server or installation, so the JAR runs from any directory. A runnable `FlyRes.jar` is built with `./gradlew :frontend:shadowJar`, and `./gradlew packageSubmission` bundles it with the source ZIP; the target machine needs JDK 21. The JAR carries the JavaFX libraries of the OS it was built on, so it is built once per platform (ADR-0025). |
 | **Maintainability** | <ul><li>Three layers with BCE stereotypes, whose dependency rules are enforced on every build (`ArchitectureTest`).</li><li>The facade keeps the UI independent of the data layer.</li><li>Repository interfaces let controls be tested against an in-memory database.</li><li>One control class per major use case, so a feature has one obvious home.</li><li>Every feature has an ADR recording its decisions ([§11](#11-design-rationale-architecture-decision-records)).</li></ul> |
 | **Reliability** | <ul><li>Every multi-step write is one transaction (`TransactionRunner`), so a declined card, failed refund, or failed promotion delivery leaves no partial data.</li><li>A partial unique index on `reservations(seat_id) WHERE status = 'CONFIRMED'` makes a double booking impossible even if two bookings race.</li><li>Foreign keys are on for every connection.</li><li>State transitions are guarded by the State pattern.</li><li>Unexpected errors are caught and shown in a dialog instead of crashing (ADR-0003).</li><li>531 automated tests (JUnit 5) cover every control method's success and failure paths, the state machines, the repositories, the schema and its upgrade step.</li></ul> |
 | **Security** | <ul><li>Passwords: PBKDF2-HMAC-SHA512 with a per-user salt and 210,000 iterations.</li><li>The same login failure message for unknown email and wrong password, with equal timing.</li><li>Only the last 4 card digits are stored; the full number and CVV are never stored or logged.</li><li>Role checks in every control method (the UI hiding a button is only cosmetic).</li><li>Prepared statements only, never SQL built from strings.</li><li>Discounts are recomputed by the backend from the customer's delivered offers; the client cannot submit an arbitrary discount amount.</li></ul> |
