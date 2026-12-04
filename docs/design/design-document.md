@@ -57,7 +57,7 @@ Every rule about who may do what is checked in the business layer, not only by h
 
 FlyRes is built in three layers, using the boundary–control–entity (BCE) stereotypes:
 
-- **Presentation** (`com.flyres.ui.*`, frontend module): JavaFX screens. Each screen has an FXML file and a `*ViewController`, the `<<boundary>>`. A view controller reads the input, calls **one** control method, then shows the result or the error.
+- **Presentation** (`com.flyres.ui.*`, frontend module): JavaFX screens. Each screen has an FXML file and a `*ViewController`, the `<<boundary>>`. For each user action, a view controller reads the input, calls **one** control method, then shows the result or the error. A screen that shows data from several sources, such as Home, makes one read call per source.
 - **Business logic** (`com.flyres.control`, `com.flyres.domain`, `com.flyres.FlyResBackend`, backend module):
   - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`, `FlightManagementController` and `PromotionController`.
   - `<<entity>>` domain classes.
