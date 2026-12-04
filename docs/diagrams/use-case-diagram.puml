@@ -4,11 +4,11 @@
 !pragma layout smetana
 title FlyRes use cases (spec §3.1–3.7)
 left to right direction
-' Smetana routes some long actor edges (User to Log in, the agent to Search flights and the schedule) in arcs above
-' the top node; it sizes the image from the nodes, so without this top margin those arcs were cut off.
+' Smetana sizes the image from the nodes, so arcs routed above the top node would be cut off; keep a small top
+' margin and check the rendering after changing the actors or their links.
 <style>
 document {
-  Margin 110 10 10 10
+  Margin 30 10 10 10
 }
 </style>
 
@@ -16,12 +16,14 @@ actor "Customer" as Customer
 actor "Flight agent" as Agent
 actor "System administrator" as Admin
 actor "User" as User
-User <|-- Customer
-User <|-- Agent
+actor "Customer or agent" as Booker
+User <|-- Booker
 User <|-- Admin
+Booker <|-- Customer
+Booker <|-- Agent
 
 rectangle "FlyRes" {
-  rectangle "Flights and booking (§3.2, §3.4)" {
+  rectangle "Flights and booking (§3.1, §3.2, §3.5)" {
     usecase "Search flights\n(origin, destination,\ndate, airline)" as UC_Search
     usecase "View flight details\nand seat map" as UC_Details
     usecase "Book a flight" as UC_Book
@@ -29,13 +31,13 @@ rectangle "FlyRes" {
     usecase "Make a payment" as UC_Pay
     usecase "Record payment" as UC_Record
     usecase "Apply monthly offer" as UC_ApplyOffer
-    usecase "View booking history\n(My trips)" as UC_History
+    usecase "View booking history" as UC_History
     usecase "Cancel a reservation" as UC_Cancel
     usecase "Refund payment" as UC_Refund
     usecase "Modify a reservation\n(change seat)" as UC_Modify
   }
 
-  rectangle "Account (§3.1, §3.7)" {
+  rectangle "Account (§3.7)" {
     usecase "Log in" as UC_Login
     usecase "Log out" as UC_Logout
     usecase "Register an account" as UC_Register
@@ -44,7 +46,6 @@ rectangle "FlyRes" {
   }
 
   rectangle "Customer service (§3.3)" {
-    usecase "Manage booking\nfor a customer" as UC_ForCustomer
     usecase "Create customer profile" as UC_CreateCustomer
     usecase "View customer details\nand payment records" as UC_ViewCustomer
     usecase "Edit customer details" as UC_EditCustomer
@@ -52,7 +53,7 @@ rectangle "FlyRes" {
     usecase "View passenger list" as UC_Passengers
   }
 
-  rectangle "Administration (§3.5, §3.6)" {
+  rectangle "Administration (§3.4, §3.7)" {
     usecase "Add flight" as UC_AddFlight
     usecase "Update flight details" as UC_UpdateFlight
     usecase "Remove outdated flight" as UC_RemoveFlight
@@ -67,18 +68,14 @@ User --> UC_Logout
 User --> UC_Account
 Customer --> UC_Register
 
-Customer --> UC_Search
-Customer --> UC_Details
-Customer --> UC_Book
-Customer --> UC_ApplyOffer
-Customer --> UC_History
-Customer --> UC_Cancel
-Customer --> UC_Modify
+Booker --> UC_Search
+Booker --> UC_Details
+Booker --> UC_Book
+Booker --> UC_ApplyOffer
+Booker --> UC_History
+Booker --> UC_Cancel
+Booker --> UC_Modify
 
-Agent --> UC_Search
-Agent --> UC_Details
-Agent --> UC_ForCustomer
-Agent --> UC_ApplyOffer
 Agent --> UC_CreateCustomer
 Agent --> UC_ViewCustomer
 Agent --> UC_EditCustomer
@@ -99,10 +96,10 @@ UC_ApplyOffer ..> UC_Book : <<extend>>\n[eligible delivered offer selected]
 UC_Cancel ..> UC_Refund : <<include>>
 UC_Refund ..> UC_RemoveFlight : <<extend>>\n[upcoming flight has confirmed reservations]
 UC_Details ..> UC_Search : <<extend>>
-UC_ForCustomer ..> UC_Book : <<include>>
-UC_ForCustomer ..> UC_Cancel : <<include>>
-UC_ForCustomer ..> UC_Modify : <<include>>
 UC_Passengers ..> UC_Schedule : <<extend>>
 UC_ReceivePromo ..> UC_Login : <<extend>>\n[customer's first\nlogin of the month]
+
+note "As Customer or agent, the agent books, cancels,\nchanges seats and views trips for a customer." as N_Agent
+N_Agent .. Agent
 
 @enduml

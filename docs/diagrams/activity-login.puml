@@ -61,7 +61,7 @@ else (ADMIN)
   Routes, Aircraft, My account;
 endif
 :Show the role's Home dashboard
-(HomeViewController, FLY-25);
+(HomeViewController);
 |User|
 :Work in the app;
 :Log out;
