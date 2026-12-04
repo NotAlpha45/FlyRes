@@ -58,9 +58,9 @@ FlyRes is built in three layers, using the boundary–control–entity (BCE) ste
 
 - **Presentation** (`com.flyres.ui.*`, frontend module): JavaFX screens. Each screen has an FXML file and a `*ViewController`, the `<<boundary>>`. For each user action, a view controller reads the input, calls **one** control method, then shows the result or the error. A screen that shows data from several sources, such as Home, makes one read call per source.
 - **Business logic** (`com.flyres.control`, `com.flyres.domain`, `com.flyres.FlyResBackend`, backend module):
-  - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`, `FlightManagementController` and `PromotionController`.
-  - `<<entity>>` domain classes.
-  - The `FlyResBackend` facade, the UI's only entry point.
+    - One `<<control>>` class per major use case: `AuthenticationController`, `FlightSearchController`, `BookingController`, `PaymentController`, `CustomerManagementController`, `FlightManagementController` and `PromotionController`.
+    - `<<entity>>` domain classes.
+    - The `FlyResBackend` facade, the UI's only entry point.
 - **Data** (`com.flyres.repository`, `com.flyres.data`, `com.flyres.data.sqlite`): repository interfaces, with SQLite implementations as the only place that holds SQL.
 
 The layering is enforced by an automated test (`ArchitectureTest`), described in [§8](#8-package-diagram).
@@ -72,42 +72,42 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
 ### 2.1 Major processes
 
 1. **Log in, register, log out.**
-   - On first launch FlyRes creates its database and loads demo data.
-   - A user logs in with email and password. A failed attempt always shows the same message, "Email or password is incorrect.", so it never reveals whether an email is registered.
-   - Customers can create an account from the login screen. Passwords are stored as salted PBKDF2 hashes.
-   - After login, the sidebar shows the screens for the user's role.
+    - On first launch FlyRes creates its database and loads demo data.
+    - A user logs in with email and password. A failed attempt always shows the same message, "Email or password is incorrect.", so it never reveals whether an email is registered.
+    - Customers can create an account from the login screen. Passwords are stored as salted PBKDF2 hashes.
+    - After login, the sidebar shows the screens for the user's role.
 2. **Search for and select a flight.**
-   - The user picks origin and destination airports, and optionally a date and an airline.
-   - FlyRes lists the scheduled flights that haven't departed, soonest first. Archived and departed flights never appear.
-   - Selecting a flight shows its details and a seat map with the taken seats disabled.
+    - The user picks origin and destination airports, and optionally a date and an airline.
+    - FlyRes lists the scheduled flights that haven't departed, soonest first. Archived and departed flights never appear.
+    - Selecting a flight shows its details and a seat map with the taken seats disabled.
 3. **Book a flight.**
-   - After picking a free seat, the user pays by card.
-   - Booking is **one database transaction**:
-     - check the flight is still available;
-     - check the seat belongs to this flight and is still free;
-     - check the traveller has no seat on this flight yet;
-     - if an offer was selected, check it is still available for this flight;
-     - check the fare hasn't changed;
-     - take the payment;
-     - save a confirmed reservation with a unique 6-character confirmation code and the amount paid.
-   - If anything fails, nothing is saved.
+    - After picking a free seat, the user pays by card.
+    - Booking is **one database transaction**:
+        - check the flight is still available;
+        - check the seat belongs to this flight and is still free;
+        - check the traveller has no seat on this flight yet;
+        - if an offer was selected, check it is still available for this flight;
+        - check the fare hasn't changed;
+        - take the payment;
+        - save a confirmed reservation with a unique 6-character confirmation code and the amount paid.
+    - If anything fails, nothing is saved.
 4. **Make a payment.** The card details are validated, then the simulated issuer approves or declines. An approved payment is recorded with the reservation, keeping only the last 4 digits.
 5. **Manage a booking.**
-   - **Cancel** sets the reservation to cancelled, frees the seat and refunds the amount paid in full, all in one transaction.
-   - **Change seat** moves the reservation to another free seat on the same flight. The price, payment and confirmation code don't change.
-   - Departed (completed) and cancelled trips can't be changed.
+    - **Cancel** sets the reservation to cancelled, frees the seat and refunds the amount paid in full, all in one transaction.
+    - **Change seat** moves the reservation to another free seat on the same flight. The price, payment and confirmation code don't change.
+    - Departed (completed) and cancelled trips can't be changed.
 6. **Agent customer service.** An agent can:
-   - find customers by name, email or phone;
-   - open a customer's profile, with trips and payment records;
-   - edit the customer's details;
-   - create a new customer with a temporary password, shown once;
-   - book, cancel and change seats on the customer's behalf.
+    - find customers by name, email or phone;
+    - open a customer's profile, with trips and payment records;
+    - edit the customer's details;
+    - create a new customer with a temporary password, shown once;
+    - book, cancel and change seats on the customer's behalf.
 7. **Schedules.** Agents and administrators view upcoming flights in a date range, with each flight's load (booked / capacity) and passenger list.
 8. **Flight administration.** Administrators manage the network:
-   - **Aircraft:** add an aircraft and edit its registration, model and seat layout. A layout change applies only to flights created afterwards, and the airline is fixed once the aircraft has flown.
-   - **Routes:** add one-way routes between seeded airports, optionally with the return route, in one transaction.
-   - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
-   - **Remove outdated flights:** archive any non-archived flight. Upcoming confirmed reservations are cancelled and refunded in the same transaction; departed trips and payments remain unchanged.
+    - **Aircraft:** add an aircraft and edit its registration, model and seat layout. A layout change applies only to flights created afterwards, and the airline is fixed once the aircraft has flown.
+    - **Routes:** add one-way routes between seeded airports, optionally with the return route, in one transaction.
+    - **Flights:** list every flight in a date range (scheduled, departed or archived). Create a flight, which generates one seat per position of the aircraft's layout in the same transaction. Change a scheduled flight's times and price; a price change never changes what passengers already paid. An aircraft can't fly two flights at once.
+    - **Remove outdated flights:** archive any non-archived flight. Upcoming confirmed reservations are cancelled and refunded in the same transaction; departed trips and payments remain unchanged.
 9. **My account.** Any user changes their own password (current password required; a new hash and salt are stored). Customers also edit their own contact details, with the same rules as an agent's edit.
 10. **Home dashboards.** After login each role lands on its own Home:
     - a customer sees their next trip, the number of upcoming trips and this month's offers;
@@ -115,6 +115,7 @@ The layering is enforced by an automated test (`ArchitectureTest`), described in
     - an administrator sees today's and the next 30 days' scheduled flights, this and next month's promotions, and shortcuts to New flight and New promotion.
 
     Home only reads through existing control methods and is rebuilt each time it opens.
+
 11. **Promotions.**
     - Administrators create promotions, schedule each for a month, edit them before any customer has seen them, and archive them.
     - A promotion is news only, or carries a percentage discount, optionally limited to one route.
@@ -128,6 +129,7 @@ The four activity diagrams below cover processes 1–4 with their error branches
 ![Activity diagram: log in](../diagrams/out/activity-login.svg)
 
 Error branches:
+
 - blank fields;
 - unknown email or wrong password (one message for both);
 - invalid registration fields;
@@ -138,6 +140,7 @@ Error branches:
 ![Activity diagram: browse for and select a flight](../diagrams/out/activity-browse-flight.svg)
 
 Error branches:
+
 - invalid criteria, shown under each field;
 - no matching flights (empty state);
 - a flight that departed or was archived after the search;
@@ -148,6 +151,7 @@ Error branches:
 ![Activity diagram: book a flight](../diagrams/out/activity-book-flight.svg)
 
 Error branches, each rolling back the transaction:
+
 - flight no longer available;
 - seat not on this flight;
 - seat just taken;
@@ -161,6 +165,7 @@ Error branches, each rolling back the transaction:
 ![Activity diagram: make a payment](../diagrams/out/activity-make-payment.svg)
 
 Error branches:
+
 - invalid card fields, all reported at once;
 - card declined (number ending in `0002`).
 
@@ -212,6 +217,7 @@ The diagram covers every requirement in spec §3.1–3.7. `User` generalises the
 ## 4. Use-case scenarios
 
 **Notation (spec §7.1 C):**
+
 - Candidate **classes** are <ins>single-underlined</ins>.
 - Candidate **operations** are <ins><ins>double-underlined()</ins></ins>, and always end with `()` so they stand out where a double underline can't be drawn (e.g. on GitHub).
 
@@ -234,10 +240,10 @@ Every underlined name matches a class or method in the code under the same name.
 4. The payment screen lists the customer's delivered offers eligible for the flight. The customer may select one and reviews the discounted total. The <ins>PaymentViewController</ins> builds a <ins>BookingRequest</ins> with <ins>PaymentDetails</ins> and the optional promotion id, then calls <ins><ins>book()</ins></ins> on the <ins>BookingController</ins>.
 5. Inside one transaction (<ins>TransactionRunner</ins> <ins><ins>inTransaction()</ins></ins>), the BookingController checks the flight, seat and customer's other bookings. It uses the <ins>FlightRepository</ins>, <ins>SeatRepository</ins> and <ins>ReservationRepository</ins> (<ins><ins>hasConfirmedOnFlight()</ins></ins>). If an offer was selected, it asks the <ins>PromotionController</ins> for the <ins><ins>discountedFare()</ins></ins>, which checks that the <ins>Promotion</ins> was delivered to this customer this month and covers the route. The fare the screen showed must equal the fare computed here.
 6. The <ins>PaymentController</ins> runs <ins><ins>processPayment()</ins></ins> with a <ins>CardPayment</ins>:
-   - the card is checked with <ins><ins>validate()</ins></ins>;
-   - a <ins>Payment</ins> is created with <ins><ins>initiate()</ins></ins>;
-   - the issuer is asked to <ins><ins>authorize()</ins></ins>;
-   - the payment is marked <ins><ins>complete()</ins></ins>.
+    - the card is checked with <ins><ins>validate()</ins></ins>;
+    - a <ins>Payment</ins> is created with <ins><ins>initiate()</ins></ins>;
+    - the issuer is asked to <ins><ins>authorize()</ins></ins>;
+    - the payment is marked <ins><ins>complete()</ins></ins>.
 7. The <ins>Reservation</ins> is created with <ins><ins>pending()</ins></ins>. The <ins>ConfirmationCodeGenerator</ins> picks the <ins><ins>next()</ins></ins> free code, and the reservation is set to <ins><ins>confirm()</ins></ins>.
 8. The reservation is saved with <ins><ins>insert()</ins></ins>, and the PaymentController calls <ins><ins>recordPayment()</ins></ins>. The transaction commits.
 9. The <ins>BookingConfirmationViewController</ins> shows the <ins>BookingConfirmation</ins>: the booking reference, seat, amount and card ending.
@@ -267,13 +273,15 @@ Every underlined name matches a class or method in the code under the same name.
 2. The customer opens an upcoming trip. The <ins>TripDetailsViewController</ins> calls <ins><ins>getReservation()</ins></ins>, which returns the <ins>ReservationDetails</ins>.
 3. The customer chooses Cancel trip. A <ins>ConfirmDialog</ins> states the exact refund and the card it goes to, and the customer confirms.
 4. The <ins>BookingController</ins> runs <ins><ins>cancelReservation()</ins></ins> inside one transaction:
-   - it loads the reservation with <ins><ins>findById()</ins></ins>;
-   - it checks the effective status with <ins><ins>statusAt()</ins></ins>;
-   - it moves the <ins>Reservation</ins> to cancelled with <ins><ins>cancel()</ins></ins>, and the <ins>ReservationRepository</ins> records it with <ins><ins>markCancelled()</ins></ins>.
+    - it loads the reservation with <ins><ins>findById()</ins></ins>;
+    - it checks the effective status with <ins><ins>statusAt()</ins></ins>;
+    - it moves the <ins>Reservation</ins> to cancelled with <ins><ins>cancel()</ins></ins>, and the <ins>ReservationRepository</ins> records it with <ins><ins>markCancelled()</ins></ins>.
 5. The <ins>PaymentController</ins> runs <ins><ins>refund()</ins></ins>:
-   - the <ins>Payment</ins> moves from COMPLETED to REFUNDED with <ins><ins>refund()</ins></ins>;
-   - the <ins>PaymentRepository</ins> records it with <ins><ins>markRefunded()</ins></ins>.
-   The transaction commits.
+    - the <ins>Payment</ins> moves from COMPLETED to REFUNDED with <ins><ins>refund()</ins></ins>;
+    - the <ins>PaymentRepository</ins> records it with <ins><ins>markRefunded()</ins></ins>.
+
+    The transaction commits.
+
 6. The screen shows "Trip cancelled. $329.00 refunded." and the Cancelled badge.
 
 **Alternative flows**
@@ -322,6 +330,7 @@ Sequences 1–4 are the four the spec asks for: flight search, booking and payme
 ![Sequence diagram: search flights](../diagrams/out/sequence-search-flights.svg)
 
 `FlightSearchViewController` → `FlightSearchController.searchFlights`:
+
 1. The role is checked.
 2. Each airport is looked up (`AirportRepository.findByCode`), and so is the airline if one was chosen (`AirlineRepository.findByCode`). Every invalid field is reported together.
 3. `FlightRepository.search` returns the scheduled flights, and departed ones are filtered out with `Flight.isDeparted`.
@@ -331,6 +340,7 @@ Sequences 1–4 are the four the spec asks for: flight search, booking and payme
 ![Sequence diagram: book a flight](../diagrams/out/sequence-book-flight.svg)
 
 The whole booking runs inside `TransactionRunner.inTransaction`:
+
 1. The checks run first. When the request names an offer, `BookingController` asks `PromotionController.discountedFare`, which refuses an offer not delivered to the customer this month, archived, or not covering the route. The fare is computed here, never taken from the screen (ADR-0024).
 2. `PaymentController.processPayment` uses the `CardPayment` strategy and charges the recomputed amount. It drives `Payment` from INITIATED to AUTHORIZED to COMPLETED.
 3. `Reservation` goes from PENDING to CONFIRMED.
@@ -383,10 +393,10 @@ In one transaction, `BookingController.cancelReservation` moves the reservation 
 - **Logged out:** login and registration.
 - **Authenticating.**
 - **Logged in:** one sub-state per role.
-  - A customer session starts with the monthly promotions check.
-  - An agent session can enter and leave the "booking for a customer" mode.
-  - An admin session manages flights, routes, aircraft and promotions.
-  - Every role starts on its own Home dashboard and can open My account.
+    - A customer session starts with the monthly promotions check.
+    - An agent session can enter and leave the "booking for a customer" mode.
+    - An admin session manages flights, routes, aircraft and promotions.
+    - Every role starts on its own Home dashboard and can open My account.
 - **Exit.**
 
 ### 6.2 Payment
