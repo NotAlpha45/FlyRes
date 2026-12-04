@@ -37,7 +37,7 @@ state LoggedIn {
 
   state CustomerSession {
     [*] --> PromotionsCheck
-    PromotionsCheck --> CustomerHome : first login this month:\nshow up to 3 scheduled promotions\n(FLY-22)
+    PromotionsCheck --> CustomerHome : first login this month:\nshow up to 3 scheduled promotions
     PromotionsCheck --> CustomerHome : already shown this month\nor none scheduled
     CustomerHome --> Booking : Search flights
     Booking --> CustomerHome : confirmed or abandoned
@@ -61,7 +61,7 @@ state LoggedIn {
     ViewingFlightSchedule --> AdminHome
     AdminHome --> ManagingFlights : Flights, Routes, Aircraft
     ManagingFlights --> AdminHome
-    AdminHome --> ManagingPromotions : Promotions (FLY-21)
+    AdminHome --> ManagingPromotions : Promotions
     ManagingPromotions --> AdminHome
   }
 }
